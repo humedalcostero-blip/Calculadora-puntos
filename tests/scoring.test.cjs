@@ -169,3 +169,77 @@ test('Ataque en Banco y Mesa aplica el premio, respeta empates y protege metróp
   assert.throws(()=>E.resolveCatanAttack(g));
   assert.throws(()=>E.resolveCatanAttack(make('catan')));
 });
+
+test('Inicio según expansión y cantidad de jugadores, sin cambiar partidas en cero',()=>{
+  for (const n of [3,4,5,6]) for (const seafarers of [false,true]) for (const citiesKnights of [false,true]) {
+    const g=make('catan',n,{seafarers,citiesKnights,standardStart:true,seaMap:'shores'});
+    assert.equal(E.suggestedGoal(g.config),seafarers?(citiesKnights?16:14):(citiesKnights?13:10));
+    assert.equal(E.defense(g).attack,citiesKnights?n:0);
+    for (const p of g.players) assert.equal(E.total(g,p.id),citiesKnights?3:2);
+    g.config.standardStart=false;
+    assert.equal(E.total(E.validateGame(g),'p0'),citiesKnights?3:2);
+  }
+  assert.equal(E.total(make('catan',5,{standardStart:false,citiesKnights:true}),'p0'),0);
+});
+test('Metas para Navegantes en solitario y con Ciudades y Caballeros',()=>{
+  for (const [seaMap,score] of Object.entries({shores:14,islands:13,fog:12,desert:14})) {
+    assert.equal(E.suggestedGoal({seafarers:true,seaMap}),score);
+    assert.equal(E.suggestedGoal({seafarers:true,seaMap,citiesKnights:true}),score+2);
+  }
+  assert.equal(E.suggestedGoal({seafarers:true,seaMap:'custom'}),null);
+});
+test('Barcos, puntos y primer poblado en seis jugadores',()=>{
+  const g=make('catan',6,{seafarers:true,citiesKnights:true,standardStart:true,seaMap:'shores'});
+  for(let i=0;i<15;i++) E.seaMove(g,'p5','ship');
+  assert.throws(()=>E.seaMove(g,'p5','ship'));
+  assert.equal(E.total(g,'p5'),3);
+  E.seaMove(g,'p5','landing');
+  assert.equal(g.stats.p5.settlements,2);assert.equal(g.stats.p5.scenario,2);
+  assert.equal(E.total(g,'p5'),6);
+  E.bankMove(g,'p5','cities');assert.equal(E.total(g,'p5'),7);
+  E.seaMove(g,'p5','point');assert.equal(E.total(g,'p5'),8);
+  assert.equal(E.total(g,'p0'),3);
+  const copy=E.validateGame(JSON.parse(JSON.stringify(g)));
+  assert.equal(copy.stats.p5.ships,15);
+  assert.equal(E.total(copy,'p5'),8);
+  for (const seaMap of ['fog','custom']) {
+    copy.config.seaMap=seaMap;
+    assert.throws(()=>E.seaMove(copy,'p5','landing'));
+  }
+  copy.config.seafarers=false;
+  assert.throws(()=>E.seaMove(copy,'p5','point'));
+});
+test('Ascensos y ataque mantienen las fichas contratadas en una partida de seis',()=>{
+  const g=make('catan',6,{seafarers:true,citiesKnights:true,standardStart:true,seaMap:'desert'});
+  const s=g.stats.p5;
+  assert.throws(()=>E.moveKnight(g,'p5',2));
+  E.moveKnight(g,'p5',0);
+  E.moveKnight(g,'p5',0,true);
+  assert.deepEqual(E.knightStates(s),[0,0,1,0,0,0]);
+  E.moveKnight(g,'p5',2);
+  E.moveKnight(g,'p5',2,true);
+  assert.deepEqual(E.knightStates(s),[0,0,0,0,2,0]);
+  E.setKnights(s,[1,2,2,1,2,1]);
+  assert.throws(()=>E.moveKnight(g,'p5',0,true));
+  assert.throws(()=>E.moveKnight(g,'p5',2,true));
+  assert.equal(E.defense(g).strength,6);
+  g.barbarianSteps=7;
+  E.resolveCatanAttack(g);
+  assert.equal(s.defender,1);
+  assert.equal(g.barbarianSteps,0);
+  assert.deepEqual(E.knightStates(E.validateGame(g).stats.p5),[1,1,1,1,1,1]);
+  assert.equal(E.defense(g).strength,0);
+});
+test('Partida anterior conserva valores y permite anotar caballeros inactivos',()=>{
+  const g=make('catan',5,{citiesKnights:true,seafarers:true,target:17});
+  Object.assign(g.stats.p4,{settlements:3,cities:2,scenario:4,strong:1,rightKnights:['strong']});
+  const copy=E.validateGame(JSON.parse(JSON.stringify(g)));
+  assert.equal(E.total(copy,'p4'),11);
+  assert.equal(copy.config.target,17);
+  assert.deepEqual(E.knightStates(copy.stats.p4),[0,0,0,2,0,0]);
+  E.moveKnight(copy,'p4',3);
+  assert.deepEqual(E.knightStates(copy.stats.p4),[0,0,0,1,0,0]);
+  copy.finished=true;
+  assert.throws(()=>E.moveKnight(copy,'p4',0));
+  assert.throws(()=>E.seaMove(copy,'p4','point'));
+});

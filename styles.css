@@ -93,3 +93,94 @@ dialog{width:min(620px,calc(100% - 32px));max-height:90dvh;border:1px solid var(
 }
 @media(max-height:520px){.bank-summary{position:static}}
 @media print{.bank-summary,.bank-bar{position:static}.bank-bar,.bank-tabs,.bank-heading .icon-btn{display:none}.bank-row{break-inside:avoid}}
+
+/* Catán · ampliación y Navegantes */
+.ck-setup .panel,.ck-setup .player-edit,.ck-setup input,.ck-setup select,.ck-setup .field{min-width:0}
+.ck-setup .panel{padding:18px}
+.ck-setup .players{gap:7px}
+.ck-setup .player-edit select{width:114px;font-size:.86rem;padding:8px}
+.ck-setup .player-edit input{padding:9px;min-height:44px}
+.ck-setup .field,.ck-setup details,.ck-setup .hint{margin-top:10px}
+.ck-options,.ck-size,.sea-controls,.ck-tools{display:flex;gap:6px}
+.ck-options{margin:10px 0}
+.ck-size{margin-bottom:12px}
+.ck-size button,.ck-option,.sea-controls button{border:1px solid var(--line);border-radius:11px;min-height:44px;font-weight:650;flex:1;background:var(--soft);color:var(--ink)}
+.ck-size button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink)}
+.ck-option{display:flex;align-items:center;padding:7px;gap:6px;font-size:.84rem;margin:7px 0;cursor:pointer}
+.ck-option input{width:20px;height:20px;accent-color:#23634a;flex:none;margin:0}
+.ck-goal,.ck-select,.ck-table-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:.9rem;font-weight:600}
+.ck-select select{width:50%}
+.ck-goal input{width:85px;margin-left:auto}
+.ck-setup .hint{font-size:.8rem}
+.ck-setup .setup-action{margin-top:12px}
+.bank-pair button[data-state="0"]{border-style:dashed;background:var(--surface)}
+.bank-pair button[data-state="1"]{border-color:#d7a13b;background:#ffe9b4;color:#6b4200}
+.bank-pair button[data-state="1"]:after{content:"•";position:absolute;right:4px;top:0}
+.sea-controls{margin-top:6px}
+.sea-controls button{min-width:0;font-size:.8rem;font-weight:600;color:var(--brand);min-height:44px;padding:2px}
+.ck-tools{margin:5px 0}
+.ck-tools button{flex:1;min-height:44px;padding:6px 4px;font-size:.84rem}
+.ck-map{font-size:.8rem;text-align:center;color:var(--muted);margin-bottom:5px}
+.table-open .main{max-width:970px;padding:16px}
+.table-open .bottom-nav{display:none}
+.ck-ranking{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ck-line{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;border:1px solid var(--line);border-left:6px solid var(--piece);background:var(--surface);padding:12px 10px;border-radius:14px}
+.ck-line strong{display:block;overflow-wrap:anywhere;font-size:1.12rem}
+.ck-line small{display:block;font-size:.8rem;color:var(--muted);font-weight:500}
+.ck-place{color:var(--muted);font-size:.87rem;text-align:center}
+.ck-pv{font-weight:750;color:var(--brand);font-size:1.9rem;line-height:1.1;text-align:right;overflow-wrap:anywhere;max-width:8ch}
+.ck-line .ck-logros{color:var(--brand);font-weight:650}
+.ck-table-title{margin:0}
+.ck-table-title .btn{font-size:.82rem;min-height:44px;padding:6px}
+:fullscreen .table-open .header{display:none}
+:fullscreen{background:var(--bg);overflow:auto}
+@media(max-width:799px){
+ .table-open .header{display:none}
+ .table-open .main{padding:7px 9px}
+ .table-open .bank-heading{margin-bottom:4px}
+ .ck-ranking{grid-template-columns:minmax(0,1fr);gap:5px}
+ .ck-line{padding:6px;gap:4px;grid-template-columns:16px minmax(0,1fr) auto}
+ .ck-line strong{font-size:1rem}
+ .ck-line small{font-size:.76rem}
+ .ck-setup .panel{padding:14px}
+ .ck-setup .setup-layout{gap:10px}
+ .ck-setup .section-top{margin-bottom:9px}
+ .ck-setup .section-top h1{font-size:1.7rem}
+ .ck-setup .section-top .btn{padding:5px;font-size:.8rem}
+ .ck-setup .setup-action{padding:7px;bottom:calc(72px + env(safe-area-inset-bottom))}
+ .ck-setup .player-edit{gap:6px}
+ .ck-setup .player-edit select{width:103px}
+ .ck-setup .player-edit select,.ck-setup .player-edit input{min-height:44px}
+ .ck-setup .ck-option{font-size:.78rem;padding:6px}
+ .bank-heading small{font-size:.74rem}
+}
+@media(min-width:650px) and (max-width:799px){
+ .ck-ranking,.bank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.ck-filter{display:flex;gap:3px;margin-top:3px}
+.ck-filter button{flex:1;min-height:44px;border:1px solid var(--line);padding:4px 6px;border-radius:10px;background:var(--surface);font-size:.82rem;font-weight:650}
+.ck-filter button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink)}
+.bank-grid[data-controls=build] :is(.bank-knights,.bank-count,.sea-controls),
+.bank-grid[data-controls=knights] :is(.bank-build,.sea-controls),
+.bank-grid[data-controls=sea] :is(.bank-build,.bank-knights,.bank-count){display:none}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-top{display:contents}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-player{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;min-height:30px}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-player strong{font-size:1rem}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) :is(.bank-knights,.sea-controls){margin-top:0}
+.bank-grid[data-controls=knights] .bank-count{display:none}
+.bank-grid[data-controls=sea] .bank-row,.bank-grid[data-controls=knights] .bank-row{padding-block:3px 5px}
+.bank-grid[data-controls=sea] .sea-controls button{font-size:.8rem}
+.bank-grid .bank-row button{scroll-margin-block:190px 80px}
+@media(max-width:380px){.ck-filter button{font-size:.76rem;padding-inline:4px}}
+.bank-grid:is([data-controls=knights],[data-controls=sea]){gap:4px}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-row{padding-block:1px 3px}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-player{min-height:21px;line-height:1.05}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-player span{font-size:.8rem;text-align:left}
+.bank-grid:is([data-controls=knights],[data-controls=sea]) .bank-player strong{white-space:nowrap}
+.bank-grid[data-controls=knights] .bank-player>small{font-size:.7rem;font-weight:500;color:var(--muted)}
+@media(max-width:649px){
+ .bank-open .bank-summary .bank-balance{padding:5px 10px}
+ .bank-open .bank-summary .bank-meter{margin:2px 0 4px}
+ .bank-open .bank-summary .bank-hint{font-size:.74rem}
+ .bank-open .ck-map{margin-bottom:1px}
+}

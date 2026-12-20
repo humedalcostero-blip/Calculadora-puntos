@@ -83,6 +83,7 @@ function render() {
   document.documentElement.dataset.theme = data.theme;
   const content = view === 'setup' ? setupHTML() : view === 'game' && game() ? gameHTML() : view === 'library' ? libraryHTML() : view === 'help' ? helpHTML() : homeHTML();
   if (view === 'game' && bankView(game())) $('#toast').classList.remove('show');
+  $('#app').classList.toggle('table-open', view==='game' && game()?.mode==='catan' && !game().finished && !bankView(game()));
   $('#app').classList.toggle('bank-open', view === 'game' && bankView(game()));
   $('#app').innerHTML = `<header class="header"><div class="header-inner"><button class="brand" data-action="nav" data-view="home" aria-label="A la mesa, inicio"><img src="icon.svg" alt="">A la mesa<span class="sr-only"> · Marcador de juegos</span></button>${nav()}<div class="header-tools"><span class="save-status"><span class="status-dot"></span><span id="save-status">${storageError ? 'Guardado no disponible' : 'Guardado en este dispositivo'}</span></span><button class="icon-btn" data-action="theme" aria-label="Activar modo ${data.theme === 'dark' ? 'claro' : 'oscuro'}">${icon(data.theme === 'dark' ? 'sun' : 'moon')}</button></div></div></header><main class="main" id="main" tabindex="-1"><div id="storage-warning" class="banner-error" role="alert" ${storageError ? '' : 'hidden'}>${esc(storageError)}</div>${content}</main>${nav(true)}`;
 }
@@ -102,6 +103,7 @@ function startSetup(mode, template) {
   const players = last ? E.clone(last.players).slice(0,max) : [];
   while (players.length < minimum) players.push({ id: uid(), name: `Jugador ${players.length+1}`, color: players.length });
   setup = { mode, name: template?.name || E.MODES[mode].name, players, config: template ? E.clone(template.config) : E.defaultConfig(mode), saveTemplate: !!template };
+  if(mode==='catan') initCatanSetup(setup,data.games.find(g=>g.mode==='catan'),template);
   go('setup');
 }
 function numberField(id, label, value, note = '', min = 0, max = 999999) { return `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" step="1" value="${value}" required>${note ? `<small>${note}</small>` : ''}</div>`; }
@@ -128,6 +130,7 @@ function roundDescription(g, round = null) {
 }
 function setupHTML() {
   const s = setup, c = s.config, m = E.MODES[s.mode];
+  if (s.mode==='catan') return catanSetupHTML(s);
   const custom = s.mode === 'custom';
   const rounds = custom ? c.kind === 'rounds' : m.kind === 'rounds';
   const guided = s.mode === 'cumulative' && Array.isArray(c.cariocaRounds);
@@ -140,7 +143,6 @@ function setupHTML() {
   ${rounds && !guided ? numberField('round-limit','Cantidad de rondas',c.roundLimit,'0 = sin límite de rondas.',0,500) : ''}
   ${s.mode === 'cumulative' ? cariocaSetupHTML() : ''}
   ${s.mode === 'domino' ? '<p class="hint">Marcador flexible: anota los puntos de cada mano según la variante acordada. No decide cierres ni cuenta fichas automáticamente.</p>' : ''}
-  ${s.mode === 'catan' ? `<div><h3>Expansiones y escenarios</h3>${[['citiesKnights','Ciudades y Caballeros','Metrópolis, caballeros y defensa. Meta habitual: 13.'],['seafarers','Navegantes','Puntos especiales del escenario.'],['harbor','Capitán del puerto','Bonificación de 2 puntos; ajusta la meta de tu escenario.'],['other','Otros escenarios','Puntos adicionales y misiones.']].map(([k,t,n])=>`<label class="check"><input type="checkbox" name="${k}" ${c[k]?'checked':''}><span><strong>${t}</strong><small class="muted">${n}</small></span></label>`).join('')}</div>` : ''}
   ${custom && c.kind === 'sheet' ? `<div><div class="section-top"><h3>Categorías</h3><span class="small muted">Puntos × valor</span></div><div class="categories">${c.categories.map(cat => `<div class="category-edit"><input name="cat-name-${cat.id}" aria-label="Nombre de categoría" value="${esc(cat.name)}" maxlength="32" required><input name="cat-factor-${cat.id}" aria-label="Valor por unidad de ${esc(cat.name)}" type="number" min="-100" max="100" step="1" value="${cat.factor}" required><button class="icon-btn" type="button" data-action="remove-category" data-id="${cat.id}" aria-label="Quitar ${esc(cat.name)}">${icon('close')}</button></div>`).join('')}</div>${button('add-category',`${icon('plus')} Agregar categoría`,'secondary wide','style="margin-top:12px"')}<p class="hint" style="margin-top:8px">Ejemplo: gemas × 3, penalizaciones × −1. Hasta 16 categorías.</p></div>` : ''}
   ${custom ? `<label class="check"><input name="save-template" type="checkbox" ${s.saveTemplate?'checked':''}><span>Guardar estas reglas en «Tus juegos»</span></label>` : ''}</section></div>
   <p id="setup-error" class="error" role="alert"></p><div class="setup-action"><p>Todo listo para una buena partida.</p><button class="btn" type="submit">Comenzar partida ${icon('arrow')}</button></div></form>`;
@@ -165,6 +167,7 @@ function readSetup() {
   c.categories.forEach(cat => { cat.name = String(f.get(`cat-name-${cat.id}`) || cat.name).trim(); if (f.has(`cat-factor-${cat.id}`)) cat.factor = E.integer(f.get(`cat-factor-${cat.id}`),-100,100); });
   if (f.has('custom-kind')) c.kind = f.get('custom-kind');
   for (const k of ['citiesKnights','seafarers','harbor','other']) if (setup.mode === 'catan') c[k] = f.has(k);
+  if (setup.mode==='catan') catanSetupFields(setup,f);
   setup.saveTemplate = f.has('save-template');
 }
 function rankHTML(g, editable = true) {
@@ -173,18 +176,6 @@ function rankHTML(g, editable = true) {
 function atEnd(g) { const progress = E.cariocaProgress(g); return progress ? !progress.objective : E.reached(g) || (g.config.roundLimit > 0 && g.rounds.length >= g.config.roundLimit); }
 function bankView(g) {
   return g?.mode === 'catan' && !g.finished && !mesaViews.has(g.id);
-}
-function catanHeading(g) {
-  const bank = bankView(g);
-  return `<div class="bank-heading">
-    ${bank ? `<button type="button" class="icon-btn bank-home" data-action="nav" data-view="home" aria-label="Volver al inicio">${icon('back')}</button>` : ''}
-    <div><h1>${esc(g.name)}</h1><small>Meta de ${fmt(g.config.target)} PV</small></div>
-    <div class="bank-tabs" role="group" aria-label="Vista de Catán">
-      <button type="button" data-action="catan-view" data-view="bank" aria-pressed="${bank}">Banco</button>
-      <button type="button" data-action="catan-view" data-view="table" aria-pressed="${!bank}">Mesa</button>
-    </div>
-    <button class="icon-btn" data-action="game-menu" aria-label="Opciones de partida">${icon('more')}</button>
-  </div>`;
 }
 function attackOutcome(g, d) {
   if (!d.attack) return 'Sin ciudades que defender.';
@@ -196,51 +187,53 @@ function attackOutcome(g, d) {
 function bankDefense(g) {
   const d = E.defense(g), gap = d.attack - d.strength;
   const status = !d.attack ? 'Sin ataque' : d.safe ? 'Resiste' : gap === 1 ? 'Falta 1' : `Faltan ${gap}`;
+  const outcome = d.affected.length > 2 ? (d.safe ? `Empate entre ${d.affected.length} defensores.` : `${d.affected.length} jugadores pierden una ciudad.`) : attackOutcome(g,d);
   return `<section class="bank-defense" aria-label="Defensa de Catán" aria-live="polite">
     <div class="bank-balance ${d.safe ? 'safe' : ''}">
       <div><span>Defensa <b>${d.strength}</b></span><span>Bárbaros <b>${d.attack}</b></span><strong>${status}</strong></div>
       <div class="bank-meter"><i style="width:${d.attack ? Math.min(100,100*d.strength/d.attack) : 0}%"></i></div>
-      <p>${d.attack ? 'Si atacan ahora · ' : ''}${attackOutcome(g,d)}</p>
+      <p>${d.attack ? 'Si atacan ahora · ' : ''}${outcome}</p>
     </div>
   </section>`;
 }
 function bankRow(g, p) {
   const s = g.stats[p.id], name = esc(p.name), total = E.total(g,p.id), knights = g.config.citiesKnights;
-  const count = s.basic + s.strong + s.mighty;
   const build = (key,label,action,disabled) => `<button type="button" class="bank-build" data-action="bank-move" data-id="${p.id}" data-key="${key}" aria-label="${name}, ${action}. Cantidad actual ${s[key]}" ${disabled?'disabled':''}>
       <span>${label}</span><b>${s[key]}</b></button>`;
-  const pair = ([key,type],i) => `<div class="bank-pair">${[0,1].map(slot =>
-    `<button type="button" data-action="bank-move" data-id="${p.id}" data-key="${key}" data-slot="${slot}" aria-pressed="${E.knightActive(s,key,slot)}" aria-label="${name}, caballero ${type} ${slot+1}, fuerza ${i+1}">
-      <svg viewBox="0 0 28 30" aria-hidden="true"><path d="M14 2 25 6v8q0 8-11 14Q3 22 3 14V6Z"/></svg><b>${i+1}</b>
-    </button>`).join('')}</div>`;
-  return `<article class="bank-row" style="--player-color:${COLORS[p.color]}">
+  return `<article class="bank-row" style="--player-color:${piece(p)}">
     <div class="bank-top">
       <button class="bank-player" type="button" data-action="edit-player" data-id="${p.id}" aria-label="Abrir ficha de ${name}, ${fmt(total)} puntos">
         <span>${name} ${icon('edit')}</span>
+        ${bankMode(g)==='knights'?`<small>${s.basic+s.strong+s.mighty}/${E.knightStates(s).filter(Boolean).length} activos · Fuerza ${E.knightStrength(s)}</small>`:''}
         <strong>${fmt(total)} <small>PV</small></strong>
       </button>
       ${build('settlements','+ Poblado','sumar poblado',s.settlements>=5 || s.settlements+s.cities>=9)}
       ${build('cities','↑ Ciudad','mejorar un poblado a ciudad',!s.settlements || s.cities>=4)}
     </div>
-    ${knights ? `<div class="bank-knights">${[['basic','básico'],['strong','fuerte'],['mighty','poderoso']].map(pair).join('')}</div>
-      <div class="bank-count"><span>${count} ${count===1?'activo':'activos'}</span><span>Fuerza <b>${E.knightStrength(s)}</b></span></div>` : ''}
+    ${knights ? knightButtons(p,s) : ''}
+    ${g.config.seafarers ? seaButtons(g,p) : ''}
   </article>`;
 }
 function bankHTML(g,h) {
   const knights = g.config.citiesKnights, reached = E.reached(g);
+  const mode=bankMode(g);
+  const tip=mode==='build'?'Ciudad reemplaza un poblado · Nombre abre la ficha':mode==='sea'?(['shores','islands','desert'].includes(g.config.seaMap)?'Barcos sin PV · +3 incluye el poblado':'Barcos sin PV · + PV suma 1 punto de escenario'):knights?'Gris · disponible　Ámbar · inactivo　Verde · activo':'Toca el nombre para abrir la ficha';
   return `${catanHeading(g)}
     <div class="bank-summary">
       ${knights ? bankDefense(g) : ''}
-      <p class="bank-hint" id="bank-tip" role="status">Nombre → ficha${knights?' · Escudo → activar o desactivar':''}</p>
+      ${bankFilterBar(g)}
+      <p class="bank-hint" id="bank-tip" role="status">${tip}</p>
     </div>
     <div class="sr-only" id="bank-update" role="status"></div>
-    <div class="bank-grid">${g.players.map(p => bankRow(g,p)).join('')}</div>
+    <div class="bank-grid" data-controls="${bankMode(g)}">${g.players.map(p => bankRow(g,p)).join('')}</div>
+    ${knights&&mode!=='sea'?`<div class="ck-tools">${button('ck-promotions','Ascender','secondary')}${button('ck-advance','Barco bárbaro +1 · '+(g.barbarianSteps||0),'secondary')}</div>`:''}
     <div class="bank-bar">
       <button class="icon-btn" data-action="undo" aria-label="Deshacer último cambio" ${h.undo.length?'':'disabled'}>${icon('undo')}</button>
       <button class="icon-btn" data-action="redo" aria-label="Rehacer último cambio" ${h.redo.length?'':'disabled'}>${icon('redo')}</button>
       ${knights ? button('resolve-attack','Resolver ataque','secondary',E.defense(g).attack?'':'disabled') : ''}
       ${button('finish',reached?'Victoria':'Finalizar','',reached?'aria-label="Confirmar victoria en su turno"':'')}
     </div>
+    ${g.config.seafarers && ['sea','all'].includes(mode)?'<p class="bank-hint">+ Barco registra una pieza sin puntos. + PV suma un punto de escenario. Si aparece +3, ya incluye el poblado.</p>':''}
     <p class="bank-hint">${reached?'Meta alcanzada. Confirma la victoria en el turno de quien ganó. ':''}↑ Ciudad reemplaza un poblado. El total incluye las cartas de victoria.</p>`;
 }
 function recordBankMove(el) {
@@ -259,11 +252,11 @@ function recordBankMove(el) {
 }
 function gameHTML() {
   const g = game(), m = E.MODES[g.mode], isRound = E.kind(g) === 'rounds', h = histories.get(g.id) || {undo:[],redo:[]};
-  if (bankView(g)) return bankHTML(g,h);
+  if (g.mode==='catan' && !g.finished) return bankView(g)?bankHTML(g,h):tableHTML(g);
   const rows = E.ranking(g), leaders = rows.filter(p=>p.rank===1), ended = atEnd(g);
   const winner = g.winnerId ? g.players.filter(p=>p.id===g.winnerId) : leaders;
   const pending = Object.values(g.draft).some(v=>v !== '');
-  const heading = g.mode==='catan' && !g.finished ? catanHeading(g) : `<div class="page-heading game-heading"><div><div class="game-title"><span class="game-icon">${icon(m.icon)}</span><h1>${esc(g.name)}</h1></div><div class="game-subtitle"><span class="badge green">${g.finished ? 'Finalizada' : isRound ? (E.hasCariocaPlan(g) ? (E.cariocaProgress(g).objective ? `Ronda ${E.cariocaProgress(g).index+1} de ${E.cariocaProgress(g).total}` : 'Rondas completadas') : `Ronda ${g.rounds.length + 1}`) : 'En juego'}</span><span class="badge">${g.config.order === 'low' ? 'Menor' : 'Mayor'} puntaje gana</span>${g.config.target ? `<span class="badge">Meta: ${fmt(g.config.target)}</span>` : ''}</div></div><div class="toolbar"><button class="icon-btn" data-action="game-menu" aria-label="Opciones de partida">${icon('more')}</button></div></div>`;
+  const heading = `<div class="page-heading game-heading"><div><div class="game-title"><span class="game-icon">${icon(m.icon)}</span><h1>${esc(g.name)}</h1></div><div class="game-subtitle"><span class="badge green">${g.finished ? 'Finalizada' : isRound ? (E.hasCariocaPlan(g) ? (E.cariocaProgress(g).objective ? `Ronda ${E.cariocaProgress(g).index+1} de ${E.cariocaProgress(g).total}` : 'Rondas completadas') : `Ronda ${g.rounds.length + 1}`) : 'En juego'}</span><span class="badge">${g.config.order === 'low' ? 'Menor' : 'Mayor'} puntaje gana</span>${g.config.target ? `<span class="badge">Meta: ${fmt(g.config.target)}</span>` : ''}</div></div><div class="toolbar"><button class="icon-btn" data-action="game-menu" aria-label="Opciones de partida">${icon('more')}</button></div></div>`;
   return `${heading}
   ${g.finished ? `<section class="panel finish-banner"><p class="eyebrow">RESULTADO FINAL</p><h2>${winner.length > 1 ? 'Empate: ' : 'Victoria de '}${winner.map(p=>esc(p.name)).join(' y ')}</h2><p class="small">${g.mode === 'catan' && g.winnerId ? 'Victoria confirmada en su turno.' : `${fmt(leaders[0].total)} puntos${g.mode === 'seven' ? ' · desempate por monedas aplicado' : ''}.`}</p>${button('rematch',`${icon('dice')} Jugar de nuevo`)} ${button('reopen','Corregir resultado','ghost')}</section>` : ended ? `<section class="panel finish-banner"><p class="eyebrow">${E.reached(g) ? 'META ALCANZADA' : 'ÚLTIMA RONDA GUARDADA'}</p><h2>${g.mode === 'catan' ? 'Confirma la victoria en su turno' : 'La partida está lista para cerrar'}</h2><p class="small">${g.mode === 'catan' ? 'Llegar a la meta fuera de tu turno no declara la victoria.' : 'Revisa los puntos y finaliza para guardar el resultado.'}</p></section>` : ''}
   ${cariocaPlanHTML(g)}
@@ -285,7 +278,8 @@ function helpHTML() {
   return `<div class="intro"><p class="eyebrow">REGLAS CLARAS, CUENTAS TRANQUILAS</p><h1>Una ayuda en la mesa.</h1><p>Lo necesario para empezar y saber qué se calcula.</p></div><div class="rules-list">
   <details open><summary>Tu primera partida, en tres pasos</summary><ol class="help-list"><li>Elige el juego, escribe los nombres y revisa quién gana.</li><li>En rondas, anota los puntos y pulsa «Guardar ronda». En Catán y 7 Wonders, toca a un jugador para abrir su ficha.</li><li>Revisa la clasificación y pulsa «Finalizar partida». Puedes corregir el resultado o jugar una revancha.</li></ol></details>
   <details><summary>Guardar, corregir y recuperar</summary><p>Las partidas y los borradores de rondas se guardan en este navegador. En las fichas, pulsa «Guardar puntos» para aplicar. «Deshacer» y «Rehacer» recuerdan los últimos 40 cambios mientras la aplicación esté abierta. Puedes editar cualquier ronda desde su historial.</p><p>En «Mis partidas», la flecha hacia abajo descarga una copia; la flecha hacia arriba la recupera. Borrar los datos del navegador elimina las partidas locales. El archivo de copia permite conservarlas. No hay sincronización entre dispositivos.</p><p>Con una primera carga completa desde un servidor compatible, la aplicación queda disponible sin conexión. Para tenerla a mano, usa «Añadir a pantalla de inicio» en el menú del navegador.</p></details>
-  <details><summary>Catán · Modo Banco</summary><p>Banco conserva el orden de los jugadores. Toca «+ Poblado» para construir o «↑ Ciudad» para cambiar un poblado por una ciudad. Cada acción suma un punto y se guarda al instante. Para anotar una ciudad inicial sin descontar un poblado, toca el nombre y usa la ficha.</p><p>En Ciudades y Caballeros, cada escudo representa un caballero. Tócalo para activarlo o desactivarlo. El número indica su fuerza. Al confirmar un ataque se aplican los cambios a toda la mesa. Puedes deshacerlos juntos.</p><p>En «Mesa» ves la clasificación. Ambas vistas incluyen las cartas de victoria en el total. Toca el nombre para ajustar cartas, metrópolis, logros o cualquier otro dato.</p></details>
+  <details><summary>Catán · 3 a 6 jugadores y Navegantes</summary><p>Elige la cantidad de jugadores, sus colores y las expansiones. La meta sugerida para los cuatro primeros mapas sigue la edición 2025. Al combinar Navegantes con Ciudades y Caballeros se añaden dos puntos a la meta del escenario. Puedes cambiarla según tu edición.</p><p>En Banco registra los barcos y las bonificaciones. «Isla +3» o «Zona +3» añade el primer poblado y los dos puntos extra juntos. Verifica primero que corresponda en tu tablero. Para los otros mapas usa «+ PV» y registra los poblados por separado. Marca la Gran ruta en la ficha según la ruta conectada, incluidos los barcos.</p><p>Un toque en un escudo disponible de nivel 1 contrata la ficha inactiva. Los toques posteriores cambian su actividad. Usa Ascender para promoverla sin cambiar su estado. Para partidas antiguas, indica las fichas inactivas desde «Corregir caballeros».</p></details>
+  <details><summary>Catán · Modo Banco</summary><p>Banco conserva el orden de los jugadores. Toca «+ Poblado» para construir o «↑ Ciudad» para cambiar un poblado por una ciudad. Cada acción suma un punto y se guarda al instante. Para anotar una ciudad inicial sin descontar un poblado, toca el nombre y usa la ficha.</p><p>En Ciudades y Caballeros, cada escudo representa un caballero. Tócalo para activarlo o desactivarlo. El número indica su fuerza. Al confirmar un ataque se aplican los cambios a toda la mesa. Puedes deshacerlos juntos.</p><p>En «Mesa» ves la clasificación. Mesa oculta las cartas secretas del juego base hasta el cierre. Toca el nombre para ajustar cartas, metrópolis, logros o cualquier otro dato.</p></details>
   <details><summary>Catán: ciudades, metrópolis y victoria</summary><p>Los poblados valen 1 punto y las ciudades 2. En «Ciudades» cuenta también las que tienen metrópolis: cada metrópolis añade 2 puntos, pero no añade otra ciudad a la fuerza bárbara. Con Ciudades y Caballeros no se cuenta Mayor Ejército.</p><p>Las bonificaciones exclusivas se transfieren al nuevo titular. Solo hay tres metrópolis. Las rutas y la elegibilidad de los logros se comprueban en el tablero; esta aplicación lleva su puntuación. La victoria debe confirmarse en el turno del jugador.</p><p>Un empate de los mayores defensores da cartas de progreso, no puntos de Defensor. Al resolver un ataque se aplican el punto o la pérdida de ciudad y se desactivan los caballeros. Las decisiones sobre cartas y el tablero se realizan en la mesa.</p><p><a href="https://www.catan.com/sites/default/files/2021-06/catan_c_k_2020_rule_book_200708.pdf" target="_blank" rel="noopener">Reglas oficiales de Ciudades y Caballeros</a></p></details>
   <details><summary>7 Wonders: ciencia y desempate</summary><p>Para el juego clásico de 3 a 7 jugadores. Cada 3 monedas dan 1 punto; los símbolos de ciencia puntúan al cuadrado y cada conjunto de tres tipos añade 7. Los comodines se asignan buscando el máximo total.</p><p>Los puntos de cartas y Maravilla se ingresan ya calculados según su texto. En empate se comparan las monedas restantes; si también empatan, comparten posición. En «Expansiones y ajustes» puedes anotar puntos de Líderes, Ciudades y deudas. Los efectos especiales de expansiones, como modificar la ciencia, se anotan como ajuste; no se interpretan automáticamente. No es una calculadora de Duel ni de Architects.</p><p><a href="https://www.rprod.com/en/games/7-wonders" target="_blank" rel="noopener">7 Wonders · reglas del editor</a></p></details>
   <details><summary>UNO: puntúa quien gana la mano</summary><p>La variante clásica da todos los puntos de las cartas restantes a quien terminó su mano: cartas numéricas por su valor, acciones de +2, salto y cambio de sentido por 20, comodines clásicos por 50. La meta habitual es 500. «Contar cartas» hace esta suma y la prepara para el ganador.</p><p>Las ediciones especiales pueden cambiar los valores. Para acumular penalizaciones por jugador, usa «Tu propio juego» con menor puntaje y una meta acordada.</p><p><a href="https://service.mattel.com/instruction_sheets/M2062-0920.pdf" target="_blank" rel="noopener">Reglas de UNO · Mattel</a></p></details>
@@ -343,10 +337,17 @@ function editPlayer(id) {
   let fields = '';
   if (g.mode === 'catan') {
     const c = g.config;
-    fields = `<section class="editor-section"><h3>En el tablero</h3>${sheetField('settlements','Poblados','1 punto. Incluye ciudades degradadas; al mejorar, resta el poblado.',0,9)}${sheetField('cities','Ciudades','2 puntos. Incluye las ciudades con metrópolis.',0,4)}${sheetField('vpCards','Cartas de victoria',c.citiesKnights?'Puntos de cartas como Constitución e Imprenta.':'Puntos de cartas de desarrollo.')}${c.citiesKnights?sheetField('metropolises','Metrópolis','2 puntos adicionales por ciudad mejorada.',0,3):''}</section>
+    fields = `<section class="editor-section"><h3>En el tablero</h3>
+    ${sheetField('settlements','Poblados','1 PV por poblado.',0,9)}
+    ${sheetField('cities','Ciudades','El botón + mejora un poblado. Incluye las metrópolis.',0,4)}
+    <label class="check"><input type="checkbox" id="raw-counts"><span>Corregir cantidades<small class="muted">Permite cambiar el número de ciudades sin descontar poblados.</small></span></label>
+    ${sheetField('vpCards','Cartas de victoria',c.citiesKnights?'Constitución e Imprenta.':'Ocultas en Mesa durante la partida.')}
+    ${c.citiesKnights?sheetField('metropolises','Metrópolis','2 PV adicionales por ciudad mejorada.',0,3):''}
+    ${c.seafarers?sheetField('ships','Barcos','No dan puntos por sí solos.',0,15):''}
+    ${c.seafarers||c.other?sheetField('scenario','PV de escenario','Solo bonificaciones, sin contar el poblado.'):''}</section>
     <section class="editor-section"><h3>Logros exclusivos</h3>${sheetToggle('longestRoad', 'Gran carretera / ruta comercial · +2', 'Asigna según la ruta continua del tablero.')}${!c.citiesKnights?sheetToggle('largestArmy','Mayor ejército · +2','Al menos 3 caballeros jugados; aplica las reglas de empate.'):''}${c.harbor?sheetToggle('harborCaptain','Capitán del puerto · +2','Solo con este escenario habilitado.'):''}${c.citiesKnights?sheetToggle('merchant','Mercader · +1','Para quien controla actualmente al Mercader.'):''}<p class="hint">Si el logro cambia de dueño, se quita automáticamente al anterior.</p></section>
-    ${c.citiesKnights?`<section class="editor-section"><h3>Ciudades y Caballeros</h3>${sheetField('defender','Puntos de Defensor','1 por defensa ganada sin empate.')}${sheetField('basic','Caballeros básicos activos','1 de fuerza cada uno.',0,2)}${sheetField('strong','Caballeros fuertes activos','2 de fuerza cada uno.',0,2)}${sheetField('mighty','Caballeros poderosos activos','3 de fuerza cada uno.',0,2)}</section>`:''}
-    <section class="editor-section"><h3>Escenarios y ajustes</h3>${c.seafarers||c.other?sheetField('scenario','Puntos de escenario','Incluye islas, misiones y fichas de victoria.'):''}${sheetField('custom','Ajuste de puntos','Positivo o negativo, según las reglas de tu mesa.',-999999)}</section>`;
+    ${c.citiesKnights?`<section class="editor-section">${sheetField('defender','Puntos de Defensor','1 por defensa en solitario.')}</section>${knightEditor(editor.stats)}`:''}
+    <section class="editor-section">${sheetField('custom','Ajuste de puntos','Corrección positiva o negativa.',-999999)}</section>`;
   } else if (g.mode === 'seven') {
     fields = `<section class="editor-section"><h3>Puntos directos</h3>${[['wonder','Maravilla'],['civil','Cartas civiles (azules)'],['commercial','Cartas comerciales (amarillas)'],['guilds','Gremios (morados)']].map(([k,l])=>sheetField(k,l,'Anota los puntos, no el número de cartas.')).join('')}</section>
     <section class="editor-section"><h3>Tesorería</h3>${sheetField('coins','Monedas restantes','Cada 3 monedas = 1 punto; también desempatan.')}</section>
@@ -364,12 +365,16 @@ function editPlayer(id) {
     }, 'Puntos guardados.');
     closeDialog();
   });
+  if (g.mode==='catan') $('#stat-cities').readOnly=true;
   updateEditorPreview();
 }
 function readEditor() {
   const stats = E.clone(editor.stats);
   document.querySelectorAll('[data-stat]').forEach(input => { stats[input.dataset.stat] = input.type === 'checkbox' ? input.checked : E.integer(input.value,Number(input.min),Number(input.max)); });
-  if (game().mode === 'catan') E.validateCatan(stats);
+  if (game().mode === 'catan') {
+    if (game().config.citiesKnights) E.setKnights(stats,Array.from(document.querySelectorAll('[data-knight]'),input=>Number(input.value)));
+    E.validateCatan(stats);
+  }
   return stats;
 }
 function updateEditorPreview() {
@@ -501,9 +506,10 @@ document.addEventListener('click', event=>{
       $('.bank-tabs [aria-pressed="true"]').focus({preventScroll:true});
       window.scrollTo({top:0});
     }
+    else if(action.startsWith('ck-')||action==='sea-move')catanAction(action,el);
     else if(action==='bank-move')recordBankMove(el);
     else if(action==='edit-player')editPlayer(el.dataset.id);
-    else if(action==='step'){const input=$(`#stat-${el.dataset.key}`);const value=E.integer(input.value||0,Number(input.min),Number(input.max))+Number(el.dataset.delta);if(value<Number(input.min)||value>Number(input.max))return;input.value=value;updateEditorPreview();}
+    else if(action==='step')ckStep(el);
     else if(action==='sign'){const input=$(`#round-${el.dataset.id}`);input.value=-E.integer(input.value||0);draftInput(input);input.focus();}
     else if(action==='undo')undo();
     else if(action==='redo')undo(true);
@@ -520,8 +526,8 @@ document.addEventListener('click', event=>{
     else if(action==='export')exportGame(el.dataset.id);
     else if(action==='csv')exportCSV();
     else if(action==='import')importGame();
-    else if(action==='delete'){const id=el.dataset.id;const g=data.games.find(g=>g.id===id);confirmAction('Eliminar partida',`Se eliminará «${esc(g.name)}» de este dispositivo. Descarga una copia si quieres conservarla.`,'Eliminar',()=>{data.games=data.games.filter(g=>g.id!==id);histories.delete(id);mesaViews.delete(id);if(data.activeId===id)data.activeId=null;save();render();toast('Partida eliminada.');});}
-    else if(action==='rematch'){const g=game();startSetup(g.mode,{name:g.name,config:g.config});setup.players=E.clone(g.players);render();}
+    else if(action==='delete'){const id=el.dataset.id;const g=data.games.find(g=>g.id===id);confirmAction('Eliminar partida',`Se eliminará «${esc(g.name)}» de este dispositivo. Descarga una copia si quieres conservarla.`,'Eliminar',()=>{data.games=data.games.filter(g=>g.id!==id);histories.delete(id);mesaViews.delete(id);bankFilters.delete(id);if(data.activeId===id)data.activeId=null;save();render();toast('Partida eliminada.');});}
+    else if(action==='rematch'){const g=game();startSetup(g.mode,{name:g.name,config:g.config});setup.players=E.clone(g.players);if(g.mode==='catan')initCatanSetup(setup,g,true);render();}
     else if(action==='install'&&installPrompt){installPrompt.prompt();installPrompt=null;}
   } catch(e) { const target=$('#dialog[open] #dialog-error') || $('#setup-error');if(target)target.textContent=e.message;else toast(e.message); }
 });
@@ -557,6 +563,12 @@ document.addEventListener('input',event=>{
   }
 });
 document.addEventListener('change',event=>{
+  if(event.target.id==='raw-counts') $('#stat-cities').readOnly=!event.target.checked;
+  if(event.target.matches('[data-knight]'))updateEditorPreview();
+  if(event.target.closest('.ck-setup')){
+    try { catanSetupChange(event.target); } catch(e) { $('#setup-error').textContent=e.message; }
+    return;
+  }
   if(event.target.id==='carioca-variant'){
     try {
       const variant=event.target.value;readSetup();const c=setup.config;
@@ -567,8 +579,8 @@ document.addEventListener('change',event=>{
       $('#carioca-variant').focus();
     }catch(e){$('#setup-error').textContent=e.message;}
   }
-  if(event.target.closest('#setup-form')&&(event.target.id==='custom-kind'||event.target.name==='citiesKnights')){
-    try {const was=setup.config.citiesKnights;readSetup();if(event.target.name==='citiesKnights'){if(!was&&setup.config.citiesKnights&&setup.config.target===10)setup.config.target=13;else if(was&&!setup.config.citiesKnights&&setup.config.target===13)setup.config.target=10;}if(setup.config.kind==='sheet'&&!setup.config.categories.length)setup.config.categories=[{id:uid(),name:'Puntos',factor:1}];render();}catch(e){$('#setup-error').textContent=e.message;}
+  if(event.target.closest('#setup-form')&&event.target.id==='custom-kind'){
+    try {readSetup();if(setup.config.kind==='sheet'&&!setup.config.categories.length)setup.config.categories=[{id:uid(),name:'Categoría 1',factor:1}];render();}catch(e){$('#setup-error').textContent=e.message;}
   }
 });
 $('#dialog').addEventListener('cancel',event=>{event.preventDefault();closeDialog();});

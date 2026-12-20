@@ -82,6 +82,61 @@
       Líderes: s.leaders, Ciudades: s.cities, Deudas: -s.debt, 'Otros ajustes': s.extra };
   }
   const sum = obj => Object.values(obj).reduce((a, b) => a + b, 0);
+  // Reference values for the first four Seafarers scenarios (2025 edition).
+  const seaGoals = { shores:14, islands:13, fog:12, desert:14 };
+  function suggestedGoal(c) {
+    if (!c.seafarers) return c.citiesKnights ? 13 : 10;
+    return Object.hasOwn(seaGoals,c.seaMap) ? seaGoals[c.seaMap] + (c.citiesKnights ? 2 : 0) : null;
+  }
+  function newCatanStats(config) {
+    const s = clone(CATAN);
+    if (config.standardStart) {
+      s.settlements = config.citiesKnights ? 1 : 2;
+      s.cities = config.citiesKnights ? 1 : 0;
+    }
+    return s;
+  }
+  function seaMove(g,id,action) {
+    if (g.mode !== 'catan' || !g.config.seafarers || g.finished || !g.players.some(p=>p.id===id)) throw Error('Navegantes no está disponible.');
+    const s = g.stats[id];
+    if (action === 'ship') s.ships = integer((s.ships || 0)+1,0,15);
+    else if (action === 'point') s.scenario = integer(s.scenario+1,0);
+    else if (action === 'landing' && ['shores','desert','islands'].includes(g.config.seaMap)) {
+      const bonus = integer(s.scenario+2,0);
+      bankMove(g,id,'settlements');
+      s.scenario = bonus;
+    } else throw Error('Movimiento de Navegantes no disponible.');
+  }
+  // Keep the original active counters. Only inactive pieces need additional slots.
+  function knightStates(s) {
+    return Array.from({length:6},(_,i)=>knightActive(s,knightTypes[Math.floor(i/2)],i%2) ? 2 : s.inactive?.includes(i) ? 1 : 0);
+  }
+  function setKnights(s, states) {
+    if (!Array.isArray(states) || states.length!==6 || states.some(v=>![0,1,2].includes(v))) throw Error('Revisa los seis caballeros.');
+    s.rightKnights = [];
+    s.inactive = states.flatMap((v,i)=>v===1?[i]:[]);
+    knightTypes.forEach((k,i)=>{
+      const left = states[i*2]===2, right = states[i*2+1]===2;
+      s[k] = Number(left)+Number(right);
+      if (right && !left) s.rightKnights.push(k);
+    });
+    if (!s.rightKnights.length) delete s.rightKnights;
+  }
+  function moveKnight(g,id,index,promote=false) {
+    if (g.mode!=='catan' || !g.config.citiesKnights || g.finished || !g.players.some(p=>p.id===id)) throw Error('Caballero no disponible.');
+    const s=g.stats[id], states=knightStates(s), i=integer(index,0,5);
+    if (promote) {
+      const first = 2*Math.floor(i/2)+2;
+      const dest = [first,first+1].find(j=>states[j]===0);
+      if (!states[i] || dest===undefined) throw Error('No hay ficha disponible en el siguiente rango.');
+      states[dest]=states[i];
+      states[i]=0;
+    } else {
+      if (i>=2 && !states[i]) throw Error('Asciende un caballero de rango inferior.');
+      states[i]=states[i]===1?2:1;
+    }
+    setKnights(s,states);
+  }
   const knightTypes = ['basic', 'strong', 'mighty'];
   const knightStrength = s => s.basic + 2 * s.strong + 3 * s.mighty;
   // Counts remain authoritative for older saves and the full editor.
@@ -113,6 +168,7 @@
     if (g.mode !== 'catan' || !g.config.citiesKnights || g.finished) throw Error('Ataque no disponible.');
     const d = defense(g);
     if (!d.attack) return;
+    g.barbarianSteps = 0;
     if (d.safe && d.affected.length === 1) g.stats[d.affected[0]].defender++;
     if (!d.safe) for (const id of d.affected) {
       g.stats[id].cities--;
@@ -120,8 +176,7 @@
     }
     for (const p of g.players) {
       const s = g.stats[p.id];
-      s.basic = s.strong = s.mighty = 0;
-      delete s.rightKnights;
+      setKnights(s, knightStates(s).map(v=>v ? 1 : 0));
     }
   }
   function defense(g) {
@@ -151,7 +206,7 @@
   const reached = g => g.config.target > 0 && g.players.some(p => total(g, p.id) >= g.config.target);
   const defaultConfig = mode => ({ order: MODES[mode].order, target: MODES[mode].target, roundLimit: mode === 'cumulative' ? 10 : 0, kind: 'rounds', citiesKnights: false, seafarers: false, harbor: false, other: false, categories: [], ...(mode === 'cumulative' ? { cariocaVariant: 'ten', cariocaRounds: cariocaPreset() } : {}) });
   function newGame(id, mode, name, players, config) {
-    return validateGame({ version: 2, id, mode, name: name || MODES[mode].name, players: clone(players), config: clone(config), rounds: [], stats: Object.fromEntries(players.map(p => [p.id, mode === 'catan' ? clone(CATAN) : mode === 'seven' ? clone(SEVEN) : {}])), draft: {}, finished: false, winnerId: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    return validateGame({ version: 2, id, mode, name: name || MODES[mode].name, players: clone(players), config: clone(config), rounds: [], stats: Object.fromEntries(players.map(p => [p.id, mode === 'catan' ? newCatanStats(config) : mode === 'seven' ? clone(SEVEN) : {}])), draft: {}, finished: false, winnerId: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
   }
   function validateCatan(s) {
     for (const [key, initial] of Object.entries(CATAN)) {
@@ -162,6 +217,11 @@
       const right = knightTypes.filter(k => s[k] === 1 && Array.isArray(s.rightKnights) && s.rightKnights.includes(k));
       if (right.length) s.rightKnights = right;
       else delete s.rightKnights;
+    }
+    if (s.ships !== undefined) s.ships = integer(s.ships,0,15);
+    if (s.inactive !== undefined) {
+      if (!Array.isArray(s.inactive) || s.inactive.length>6) throw Error('Caballeros inactivos inválidos.');
+      s.inactive = knightStates(s).flatMap((v,i)=>v===1?[i]:[]);
     }
     if (s.metropolises > s.cities) throw Error('Las metrópolis deben estar incluidas en las ciudades.');
     if (s.settlements + s.cities > 9) throw Error('El conjunto de piezas permite hasta 9 construcciones. Usa un ajuste para escenarios con piezas adicionales.');
@@ -225,13 +285,16 @@
       else if (kind(g) === 'sheet') for (const cat of c.categories) s[cat.id] = integer(s[cat.id] ?? 0);
     }
     if (g.mode === 'catan') {
+      if (c.standardStart !== undefined && typeof c.standardStart !== 'boolean') throw Error('Inicio de Catán inválido.');
+      if (c.seaMap !== undefined && (!['custom','shores','islands','fog','desert'].includes(c.seaMap))) throw Error('Escenario de Navegantes inválido.');
+      if (g.barbarianSteps !== undefined) g.barbarianSteps=integer(g.barbarianSteps,0,99);
       if (g.players.reduce((n, p) => n + g.stats[p.id].metropolises, 0) > 3) throw Error('Solo hay tres metrópolis en la partida.');
       for (const k of ['longestRoad', 'largestArmy', 'harborCaptain', 'merchant']) if (g.players.filter(p => g.stats[p.id][k]).length > 1) throw Error('Una bonificación exclusiva no puede pertenecer a dos jugadores.');
     }
     if (![g.createdAt, g.updatedAt].every(d => typeof d === 'string' && Number.isFinite(Date.parse(d)))) throw Error('Fecha de partida inválida.');
     return g;
   }
-  const api = { MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
+  const api = { MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, knightStates, setKnights, moveKnight, suggestedGoal, seaMove, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ScoreEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

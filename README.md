@@ -27,6 +27,7 @@ La dirección suele tener la forma `https://TU-USUARIO.github.io/TU-REPOSITORIO/
 .
 ├── index.html             Página principal
 ├── styles.css             Diseño adaptable y temas claro/oscuro
+├── catan.js               Configuración, escenarios y controles de Catán
 ├── app.js                 Interfaz, partidas y navegación
 ├── score-engine.js        Cálculos y validaciones
 ├── icon.svg               Icono de la aplicación
@@ -61,14 +62,30 @@ Los valores de cartas, fichas y cierres se acuerdan en la mesa. Los puntajes se 
 
 Catán admite 3–6 participantes (5–6 con ampliación), 7 Wonders 3–7, UNO 2–10 y los marcadores genéricos 2–12. El modo 7 Wonders corresponde al juego clásico; no incluye Duel ni Architects. Los efectos especiales de expansiones no interpretados se anotan como ajustes.
 
-## Catán · Modo Banco
+## Catán · Banco y Mesa
 
-Las partidas nuevas y las guardadas abren en **Banco** al iniciar la aplicación. Las filas mantienen el orden de la mesa. Cada toque se guarda automáticamente y se puede deshacer. Cambia a **Mesa** para ver la clasificación por puntos.
+Selecciona 3, 4, 5 o 6 jugadores y el color de cada participante. Con 5 o 6 se indica la ampliación. Puedes activar Navegantes y Ciudades y Caballeros por separado o combinarlos. Si desmarcas ambas opciones, juegas al juego base. El inicio estándar asigna dos poblados, o un poblado y una ciudad con Ciudades y Caballeros. Desmárcalo para empezar en cero.
 
-- **+ Poblado** añade un poblado. **↑ Ciudad** sustituye un poblado por una ciudad y suma un punto neto. Para registrar una ciudad inicial directamente, toca el nombre y ajusta la ficha.
-- **Nombre del jugador** abre la ficha completa para editar metrópolis, cartas, logros, ajustes y cantidades. Los totales de las dos vistas incluyen las cartas de victoria.
-- Con **Ciudades y Caballeros**, toca un escudo para activarlo o desactivarlo. El número indica su fuerza. La barra superior compara la fuerza total con el número de ciudades y anticipa el resultado del ataque.
-- **Resolver ataque** pide confirmación antes de aplicar el resultado y desactivar los caballeros. Deshacer revierte el ataque completo.
+**Banco** conserva los asientos. Con cinco o seis personas abre en Construir. Usa Todo para ver los controles juntos o cambia a Caballeros o Barcos según las expansiones elegidas. Cada cambio se guarda y se puede deshacer. Pulsa un nombre para editar la ficha, los logros o las cantidades.
+
+- **↑ Ciudad** reemplaza un poblado y suma un punto neto. El botón + de ciudades de la ficha aplica la misma mejora. Para anotar ciudades iniciales o reconstruir un tablero, usa «Corregir cantidades».
+- **Caballeros** muestra las fichas disponibles, inactivas y activas. Toca una ficha libre de nivel 1 para contratarla, y vuelve a tocarla para activarla. Para ascender, toca una ficha libre de rango superior o pulsa Ascender. Comprueba los recursos y requisitos en el tablero. Avanzar lleva la cuenta manual del barco bárbaro. Resolver ataque aplica el resultado, desactiva los caballeros y reinicia ese contador.
+- **Barcos** lleva la cuenta de las piezas sin sumar puntos. Usa + PV para una bonificación manual. «Isla +3» o «Zona +3» añade un poblado y dos puntos de escenario juntos. Confirma en el tablero que sea la primera construcción de ese jugador en una zona que otorgue la bonificación. La Gran ruta se asigna desde la ficha.
+
+**Mesa** ordena la clasificación y permite abrir la ficha. Durante la partida oculta las cartas secretas del juego base en la clasificación. La ficha muestra el total completo. Pantalla completa funciona en navegadores compatibles en el mismo dispositivo.
+
+### Metas sugeridas de Navegantes
+
+| Escenario | Navegantes | Con Ciudades y Caballeros |
+|---|---:|---:|
+| Rumbo a nuevas orillas | 14 | 16 |
+| Las cuatro islas o Las seis islas | 13 | 15 |
+| Las islas de la niebla | 12 | 14 |
+| A través del desierto | 14 | 16 |
+
+La meta se puede editar. En Otro escenario, indica la meta final, usa los ajustes manuales y verifica en la mesa las condiciones especiales. Las sugerencias se basan en los reglamentos de 2025 de [Navegantes](https://www.catan.com/seafarers) y [Ciudades y Caballeros](https://www.catan.com/cities-knights).
+
+Las partidas anteriores conservan sus cantidades y metas. Si ya había caballeros inactivos, anótalos una vez en la ficha, en Corregir caballeros. Los barcos anteriores tampoco se pueden inferir. Las partidas antiguas de Navegantes sin escenario usan la puntuación manual.
 
 ## Partidas y copias
 
