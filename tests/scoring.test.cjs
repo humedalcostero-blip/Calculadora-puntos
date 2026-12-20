@@ -288,3 +288,108 @@ test('Nueva isla aplica la bonificación una sola vez y exige una pieza disponib
     assert.equal(g.stats.p0.scenario,bonus);
   }
 });
+
+test('Banco y Mesa distinguen las cartas ocultas hasta el cierre',()=>{
+  for (const n of [3,4,5,6]) {
+    const g=make('catan',n,{standardStart:true,seafarers:true});
+    for (let i=0;i<5;i++) E.addCard(g,'p'+(i%n),'vpCards');
+    assert.equal(E.cardCount(g),5);
+    assert.throws(()=>E.addCard(g,'p1','vpCards'));
+    assert.equal(E.visibleTotal(g,'p0'),2);
+    assert.ok(E.total(g,'p0')>2);
+    g.finished=true;
+    assert.equal(E.visibleTotal(g,'p0'),E.total(g,'p0'));
+  }
+});
+test('Imprenta y Constitución son únicas, públicas y distintas de los puntos de isla',()=>{
+  const g=make('catan',6,{citiesKnights:true,standardStart:true,seafarers:true,seaMap:'shores'});
+  E.addCard(g,'p3','printing');
+  assert.throws(()=>E.addCard(g,'p4','printing'));
+  assert.throws(()=>E.addCard(g,'p4','vpCards'));
+  E.addCard(g,'p3','constitution');
+  E.seaMove(g,'p3','landing');
+  assert.equal(E.visibleTotal(g,'p3'),8);
+  assert.equal(g.stats.p3.scenario,2);
+  assert.equal(E.cardCount(g),2);
+  const copy=E.validateGame(g);
+  copy.stats.p4.progress={printing:true};copy.stats.p4.vpCards=1;
+  assert.throws(()=>E.validateGame(copy),/asignada/);
+  assert.throws(()=>E.checkChange(g,copy),/cartas/);
+});
+test('Partidas antiguas conservan cantidades y permiten corregir excesos sin inventar identidades',()=>{
+  const g=make('catan',4,{citiesKnights:true,standardStart:true});
+  Object.assign(g.stats.p2,{metropolises:1,vpCards:1});
+  assert.equal(E.total(E.validateGame(g),'p2'),6);
+  assert.throws(()=>E.addCard(g,'p3','printing'),/Identifica/);
+  assert.throws(()=>E.metropolis(g,'p1','politics'),/Identifica/);
+  g.stats.p2.vpCards=6;
+  const fixed=E.validateGame(g);fixed.stats.p2.vpCards=1;
+  E.checkChange(g,fixed);
+  assert.throws(()=>E.checkChange(fixed,g));
+});
+test('Metrópolis por área, protección, transferencia y control permanente',()=>{
+  const g=make('catan',5,{citiesKnights:true,standardStart:true});
+  E.metropolis(g,'p0','science');
+  assert.equal(E.total(g,'p0'),5);
+  assert.equal(E.defense(g).attack,5);
+  assert.ok(!E.defense(g).affected.includes('p0'));
+  assert.throws(()=>E.metropolis(g,'p0','trade'));
+  E.metropolis(g,'p4','science');
+  assert.equal(E.total(g,'p0'),3);
+  assert.equal(E.total(g,'p4'),5);
+  assert.equal(g.stats.p4.metro.science,5);
+  assert.throws(()=>E.metropolis(g,'p0','science'),/nivel 5/);
+  E.bankMove(g,'p4','cities');
+  E.metropolis(g,'p4','politics');
+  E.metropolis(g,'p4','politics');
+  assert.equal(E.total(g,'p4'),8);
+  assert.equal(E.validateGame(g).stats.p4.metropolises,2);
+  assert.equal(E.defense(g).attack,6);
+  E.resolveCatanAttack(g);
+  assert.equal(g.stats.p4.cities,2);
+});
+test('Logros se transfieren y solo se ofrecen cuando corresponde',()=>{
+  for(const citiesKnights of [false,true]) {
+    const g=make('catan',6,{citiesKnights,harbor:true});
+    for(const [k,pv] of [['longestRoad',2],['harborCaptain',2],citiesKnights?['merchant',1]:['largestArmy',2]]) {
+      E.claim(g,'p1',k);E.claim(g,'p5',k);
+      assert.equal(E.total(g,'p1'),0);assert.equal(E.total(g,'p5'),pv);
+      E.claim(g,'p5',k);assert.equal(E.total(g,'p5'),0);
+    }
+    assert.throws(()=>E.claim(g,'p1',citiesKnights?'largestArmy':'merchant'));
+    g.finished=true;
+    assert.throws(()=>E.claim(g,'p2','longestRoad'));
+  }
+});
+test('El barco se detiene, resuelve la defensa sin ciudades y reinicia el recorrido',()=>{
+  const g=make('catan',4,{citiesKnights:true});
+  E.setKnights(g.stats.p2,[0,2,0,0,0,0]);
+  for(let i=0;i<7;i++) E.advanceBarbarians(g);
+  assert.throws(()=>E.advanceBarbarians(g));
+  assert.equal(g.barbarianSteps,7);
+  E.resolveCatanAttack(g);
+  assert.equal(g.attacks,1);
+  assert.equal(g.barbarianSteps,0);
+  assert.equal(g.stats.p2.defender,1);
+  assert.deepEqual(E.knightStates(g.stats.p2),[0,1,0,0,0,0]);
+  assert.throws(()=>E.advanceBarbarians(make('catan')));
+});
+test('El saqueo con cinco poblados deja una ciudad tumbada, recuperable sin sumar dos veces',()=>{
+  const g=make('catan',3,{citiesKnights:true});
+  Object.assign(g.stats.p0,{cities:1,settlements:5});
+  const before=E.clone(g);
+  E.resolveCatanAttack(g);E.checkChange(before,g);
+  assert.equal(E.total(g,'p0'),6);assert.equal(g.stats.p0.settlements,6);
+  assert.throws(()=>E.bankMove(g,'p0','settlements'));
+  E.bankMove(g,'p0','cities');assert.equal(E.total(g,'p0'),7);
+  const invalid=E.clone(g);invalid.stats.p0.settlements++;
+  assert.throws(()=>E.checkChange(g,invalid));
+});
+test('Nuevo mundo y Capitán del puerto ajustan las metas sin modificar escenarios manuales',()=>{
+  assert.equal(E.suggestedGoal({harbor:true}),11);
+  assert.equal(E.suggestedGoal({seafarers:true,seaMap:'custom',harbor:true}),null);
+  const g=make('catan',6,{seafarers:true,seaMap:'world',citiesKnights:true,harbor:true});
+  assert.equal(E.suggestedGoal(g.config),15);
+  E.seaMove(g,'p1','landing');assert.equal(E.total(g,'p1'),2);
+  assert.equal(g.stats.p1.scenario,1);
+});

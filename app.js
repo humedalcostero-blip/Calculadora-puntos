@@ -82,7 +82,7 @@ function nav(mobile = false) {
 function render() {
   document.documentElement.dataset.theme = data.theme;
   const content = view === 'setup' ? setupHTML() : view === 'game' && game() ? gameHTML() : view === 'library' ? libraryHTML() : view === 'help' ? helpHTML() : homeHTML();
-  if (view === 'game' && bankView(game())) $('#toast').classList.remove('show');
+  if (view === 'game' && game()?.mode==='catan') $('#toast').classList.remove('show');
   $('#app').classList.toggle('table-open', view==='game' && game()?.mode==='catan' && !game().finished && !bankView(game()));
   $('#app').classList.toggle('bank-open', view === 'game' && bankView(game()));
   $('#app').innerHTML = `<header class="header"><div class="header-inner"><button class="brand" data-action="nav" data-view="home" aria-label="A la mesa, inicio"><img src="icon.svg" alt="">A la mesa<span class="sr-only"> · Marcador de juegos</span></button>${nav()}<div class="header-tools"><span class="save-status"><span class="status-dot"></span><span id="save-status">${storageError ? 'Guardado no disponible' : 'Guardado en este dispositivo'}</span></span><button class="icon-btn" data-action="theme" aria-label="Activar modo ${data.theme === 'dark' ? 'claro' : 'oscuro'}">${icon(data.theme === 'dark' ? 'sun' : 'moon')}</button></div></div></header><main class="main" id="main" tabindex="-1"><div id="storage-warning" class="banner-error" role="alert" ${storageError ? '' : 'hidden'}>${esc(storageError)}</div>${content}</main>${nav(true)}`;
@@ -178,21 +178,24 @@ function bankView(g) {
   return g?.mode === 'catan' && !g.finished && !mesaViews.has(g.id);
 }
 function attackOutcome(g, d) {
-  if (!d.attack) return 'Sin ciudades que defender.';
-  const names = d.affected.map(id => esc(g.players.find(p => p.id === id).name)).join(' y ');
+  if (!d.attack && !d.strength) return 'Sin ciudades ni caballeros activos. Sin cambios de puntos.';
+  const names = new Intl.ListFormat('es').format(d.affected.map(id => esc(g.players.find(p => p.id === id).name)));
   if (!names) return 'Todas las ciudades están protegidas.';
   if (d.safe) return d.affected.length === 1 ? `${names} gana 1 punto de Defensor.` : `Empate entre ${names}. Cada uno roba una carta de progreso.`;
   return d.affected.length === 1 ? `${names} pierde una ciudad y recupera un poblado.` : `${names} pierden una ciudad cada uno y recuperan un poblado.`;
 }
 function bankDefense(g) {
   const d = E.defense(g), gap = d.attack - d.strength;
-  const status = !d.attack ? 'Sin ataque' : d.safe ? 'Resiste' : gap === 1 ? 'Falta 1' : `Faltan ${gap}`;
-  const outcome = d.affected.length > 2 ? (d.safe ? `Empate entre ${d.affected.length} defensores.` : `${d.affected.length} jugadores pierden una ciudad.`) : attackOutcome(g,d);
+  const status = !d.attack && !d.strength ? 'Sin fuerza' : d.safe ? 'Resiste' : gap === 1 ? 'Falta 1' : `Faltan ${gap}`;
+  const outcome = d.affected.length > 1
+    ? (d.safe ? `Empate · ${d.affected.length} roban carta de progreso` : `${d.affected.length} pierden una ciudad`)
+    : attackOutcome(g,d);
   return `<section class="bank-defense" aria-label="Defensa de Catán" aria-live="polite">
     <div class="bank-balance ${d.safe ? 'safe' : ''}">
       <div><span>Defensa <b>${d.strength}</b></span><span>Bárbaros <b>${d.attack}</b></span><strong>${status}</strong></div>
       <div class="bank-meter"><i style="width:${d.attack ? Math.min(100,100*d.strength/d.attack) : 0}%"></i></div>
-      <p>${d.attack ? 'Si atacan ahora · ' : ''}${outcome}</p>
+      <p>${(g.barbarianSteps||0)>=E.voyage?'Ataque · ':'Si atacan ahora · '}${outcome}</p>
+      ${bankView(g)?fleetControl(g):''}
     </div>
   </section>`;
 }
@@ -206,19 +209,27 @@ function bankRow(g, p) {
         <span>${name} ${icon('edit')}</span>
         ${bankMode(g)==='knights'?`<small>${s.basic+s.strong+s.mighty}/${E.knightStates(s).filter(Boolean).length} activos · Fuerza ${E.knightStrength(s)}</small>`:''}
         ${bankMode(g)==='sea'?`<small>${s.scenario} PV especiales</small>`:''}
+        ${bankMode(g)==='awards'?`<small>${s.vpCards} ${s.vpCards===1?'carta':'cartas'}${knights?' · Defensor +'+s.defender:''}</small>`:''}
         <strong>${fmt(total)} <small>PV</small></strong>
       </button>
       ${build('settlements','+ Poblado','sumar poblado',s.settlements>=5 || s.settlements+s.cities>=9)}
-      ${build('cities','↑ Ciudad','mejorar un poblado a ciudad',!s.settlements || s.cities>=4)}
+      ${build('cities',s.settlements>5?'Restaurar':'↑ Ciudad','mejorar un poblado a ciudad',!s.settlements || s.cities>=4)}
     </div>
     ${knights ? knightButtons(p,s) : ''}
     ${g.config.seafarers ? seaButtons(g,p) : ''}
+    ${['all','awards'].includes(bankMode(g))?awardButtons(g,p):''}
   </article>`;
 }
 function bankHTML(g,h) {
   const knights = g.config.citiesKnights, reached = E.reached(g);
   const mode=bankMode(g);
-  const tip=mode==='build'?'Ciudad reemplaza un poblado · Nombre abre la ficha':mode==='sea'?'Gran ruta · 2 PV exclusivos · Puntos especiales +1':knights?'Gris · disponible　Ámbar · inactivo　Verde · activo':'Toca el nombre para abrir la ficha';
+  const tip={
+    build:'↑ Ciudad reemplaza un poblado · Nombre abre la ficha',
+    sea:'Nueva isla ya incluye el poblado · Ruta +2 PV',
+    knights:'Gris · libre　Ámbar · inactivo　Verde · activo',
+    awards:knights?'Imprenta y Constitución · una de cada una':'Las cartas ocultas solo se ven en Banco y en la ficha',
+    all:'Toca el nombre para corregir la ficha'
+  }[mode];
   return `${catanHeading(g)}
     <div class="bank-summary">
       ${knights ? bankDefense(g) : ''}
@@ -227,15 +238,17 @@ function bankHTML(g,h) {
     </div>
     <div class="sr-only" id="bank-update" role="status"></div>
     <div class="bank-grid" data-controls="${bankMode(g)}">${g.players.map(p => bankRow(g,p)).join('')}</div>
-    ${knights&&mode!=='sea'?`<div class="ck-tools">${button('ck-promotions','Ascender','secondary')}${button('ck-advance','Barco bárbaro +1 · '+(g.barbarianSteps||0),'secondary')}</div>`:''}
+    ${knights&&(g.barbarianSteps||0)>=E.voyage?button('ck-back-step','Corregir último avance del barco','ghost wide'):''}
+    ${knights&&['all','knights'].includes(mode)?`<div class="ck-tools">${button('ck-promotions','Ascender caballero','secondary')}</div>`:''}
     <div class="bank-bar">
       <button class="icon-btn" data-action="undo" aria-label="Deshacer último cambio" ${h.undo.length?'':'disabled'}>${icon('undo')}</button>
       <button class="icon-btn" data-action="redo" aria-label="Rehacer último cambio" ${h.redo.length?'':'disabled'}>${icon('redo')}</button>
-      ${knights ? button('resolve-attack','Resolver ataque','secondary',E.defense(g).attack?'':'disabled') : ''}
+      ${knights ? button('resolve-attack',(g.barbarianSteps||0)>=E.voyage?'¡Ataque!':'Resolver ataque','secondary') : ''}
       ${button('finish',reached?'Victoria':'Finalizar','',reached?'aria-label="Confirmar victoria en su turno"':'')}
     </div>
     ${g.config.seafarers && ['sea','all'].includes(mode)?'<p class="bank-hint">Nueva isla incluye el poblado. Toca Gran ruta comercial para asignar, transferir o quitar sus 2 PV.</p>':''}
-    <p class="bank-hint">${reached?'Meta alcanzada. Confirma la victoria en el turno de quien ganó. ':''}↑ Ciudad reemplaza un poblado. El total incluye las cartas de victoria.</p>`;
+    ${['awards','all'].includes(mode)?`<p class="bank-hint">${knights?'Mercader pasa al nuevo titular. Toca Metrópolis para elegir el área.':'Mayor ejército exige al menos 3 caballeros jugados. Anota las cartas secretas al revelarlas.'} ${!g.config.seafarers?'Gran ruta exige 5 tramos continuos.':''} ${g.config.harbor?'Capitán exige 3 puntos de puerto.':''}</p>`:''}
+    ${reached?'<p class="bank-hint">Confirma la victoria en el turno de quien ganó.</p>':''}`;
 }
 function recordBankMove(el) {
   const {id,key,slot} = el.dataset;
@@ -279,8 +292,9 @@ function helpHTML() {
   return `<div class="intro"><p class="eyebrow">REGLAS CLARAS, CUENTAS TRANQUILAS</p><h1>Una ayuda en la mesa.</h1><p>Lo necesario para empezar y saber qué se calcula.</p></div><div class="rules-list">
   <details open><summary>Tu primera partida, en tres pasos</summary><ol class="help-list"><li>Elige el juego, escribe los nombres y revisa quién gana.</li><li>En rondas, anota los puntos y pulsa «Guardar ronda». En Catán y 7 Wonders, toca a un jugador para abrir su ficha.</li><li>Revisa la clasificación y pulsa «Finalizar partida». Puedes corregir el resultado o jugar una revancha.</li></ol></details>
   <details><summary>Guardar, corregir y recuperar</summary><p>Las partidas y los borradores de rondas se guardan en este navegador. En las fichas, pulsa «Guardar puntos» para aplicar. «Deshacer» y «Rehacer» recuerdan los últimos 40 cambios mientras la aplicación esté abierta. Puedes editar cualquier ronda desde su historial.</p><p>En «Mis partidas», la flecha hacia abajo descarga una copia; la flecha hacia arriba la recupera. Borrar los datos del navegador elimina las partidas locales. El archivo de copia permite conservarlas. No hay sincronización entre dispositivos.</p><p>Con una primera carga completa desde un servidor compatible, la aplicación queda disponible sin conexión. Para tenerla a mano, usa «Añadir a pantalla de inicio» en el menú del navegador.</p></details>
-  <details><summary>Catán · 3 a 6 jugadores y Navegantes</summary><p>Elige la cantidad de jugadores, sus colores y las expansiones. La meta sugerida para los cuatro primeros mapas sigue la edición 2025. Al combinar Navegantes con Ciudades y Caballeros se añaden dos puntos a la meta del escenario. Puedes cambiarla según tu edición.</p><p>En Banco → Navegantes, «Nueva isla» registra el primer poblado y, cuando corresponda, dos puntos especiales. Comprueba la bonificación en el tablero antes de confirmar. «Gran ruta comercial» asigna 2 PV, los transfiere al nuevo titular o los retira al volver a tocar al titular actual. «Puntos especiales» suma 1 PV por toque. Puedes corregir el total en la ficha.</p><p>Un toque en un escudo disponible de nivel 1 contrata la ficha inactiva. Los toques posteriores cambian su actividad. Usa Ascender para promoverla sin cambiar su estado. Para partidas antiguas, indica las fichas inactivas desde «Corregir caballeros».</p></details>
-  <details><summary>Catán · Modo Banco</summary><p>Banco conserva el orden de los jugadores. Toca «+ Poblado» para construir o «↑ Ciudad» para cambiar un poblado por una ciudad. Cada acción suma un punto y se guarda al instante. Para anotar una ciudad inicial sin descontar un poblado, toca el nombre y usa la ficha.</p><p>En Ciudades y Caballeros, cada escudo representa un caballero. Tócalo para activarlo o desactivarlo. El número indica su fuerza. Al confirmar un ataque se aplican los cambios a toda la mesa. Puedes deshacerlos juntos.</p><p>En «Mesa» ves la clasificación. Mesa oculta las cartas secretas del juego base hasta el cierre. Toca el nombre para ajustar cartas, metrópolis, logros o cualquier otro dato.</p></details>
+  <details><summary>Catán · 3 a 6 jugadores y Navegantes</summary><p>Elige la cantidad de jugadores, sus colores y las expansiones. La meta sugerida para los cuatro primeros mapas sigue la edición 2025. Capitán del puerto aumenta la meta en 1 PV. Al combinar Navegantes con Ciudades y Caballeros se añaden dos puntos a la meta del escenario. Puedes cambiarla según tu edición.</p><p>En Banco → Navegantes, «Nueva isla» registra el primer poblado y, cuando corresponda, la bonificación del mapa. Comprueba la bonificación en el tablero antes de confirmar. La ruta combina caminos y barcos conectados por un poblado o ciudad propios. Revisa en el tablero que haya al menos 5 tramos continuos. «Gran ruta comercial» asigna 2 PV, los transfiere al nuevo titular o los retira al volver a tocar al titular actual. «Puntos especiales» suma 1 PV por toque. Puedes corregir el total en la ficha.</p><p>Un toque en un escudo disponible de nivel 1 contrata la ficha inactiva. Los toques posteriores cambian su actividad. Usa Ascender para promoverla sin cambiar su estado. Para partidas antiguas, indica las fichas inactivas desde «Corregir caballeros».</p></details>
+  <details><summary>Catán · Logros y cartas</summary><p>En Logros marca Imprenta y Constitución al recibirlas. Cada una vale 1 PV y se muestra en Mesa. Toca Mercader para pasar su punto al nuevo titular. En Metrópolis elige Ciencia, Comercio o Política. El primer nivel 4 otorga 2 PV y el primer nivel 5 asegura o transfiere la pieza. Verifica los niveles en el tablero.</p><p>Sin Ciudades y Caballeros, las cartas de victoria son secretas. Anótalas al revelarlas. El Mayor ejército exige 3 caballeros jugados y la ruta más larga requiere 5 tramos continuos. Para arrebatar un logro supera al titular. Si se interrumpe la ruta, revisa quién la conserva. Toca de nuevo al titular para retirar un logro transferible.</p></details>
+  <details><summary>Catán · Modo Banco</summary><p>Banco conserva el orden de los jugadores. En Construir toca «+ Poblado» para construir o «↑ Ciudad» para cambiar un poblado por una ciudad. Cada acción suma un punto y se guarda al instante. Para anotar una ciudad inicial sin descontar un poblado, toca el nombre y usa la ficha.</p><p>En Ciudades y Caballeros, cada escudo representa un caballero. Tócalo para activarlo o desactivarlo. El número indica su fuerza. Avanza el barco solo con el símbolo de barco del dado de eventos. Al llegar a 7 revisa el resultado antes de confirmar. Al confirmar un ataque se aplican los cambios a toda la mesa. Puedes deshacerlos juntos.</p><p>En «Mesa» ves la clasificación. Mesa oculta las cartas secretas del juego base hasta el cierre. Toca el nombre para ajustar cartas, metrópolis, logros o cualquier otro dato.</p></details>
   <details><summary>Catán: ciudades, metrópolis y victoria</summary><p>Los poblados valen 1 punto y las ciudades 2. En «Ciudades» cuenta también las que tienen metrópolis: cada metrópolis añade 2 puntos, pero no añade otra ciudad a la fuerza bárbara. Con Ciudades y Caballeros no se cuenta Mayor Ejército.</p><p>Las bonificaciones exclusivas se transfieren al nuevo titular. Solo hay tres metrópolis. Las rutas y la elegibilidad de los logros se comprueban en el tablero; esta aplicación lleva su puntuación. La victoria debe confirmarse en el turno del jugador.</p><p>Un empate de los mayores defensores da cartas de progreso, no puntos de Defensor. Al resolver un ataque se aplican el punto o la pérdida de ciudad y se desactivan los caballeros. Las decisiones sobre cartas y el tablero se realizan en la mesa.</p><p><a href="https://www.catan.com/sites/default/files/2021-06/catan_c_k_2020_rule_book_200708.pdf" target="_blank" rel="noopener">Reglas oficiales de Ciudades y Caballeros</a></p></details>
   <details><summary>7 Wonders: ciencia y desempate</summary><p>Para el juego clásico de 3 a 7 jugadores. Cada 3 monedas dan 1 punto; los símbolos de ciencia puntúan al cuadrado y cada conjunto de tres tipos añade 7. Los comodines se asignan buscando el máximo total.</p><p>Los puntos de cartas y Maravilla se ingresan ya calculados según su texto. En empate se comparan las monedas restantes; si también empatan, comparten posición. En «Expansiones y ajustes» puedes anotar puntos de Líderes, Ciudades y deudas. Los efectos especiales de expansiones, como modificar la ciencia, se anotan como ajuste; no se interpretan automáticamente. No es una calculadora de Duel ni de Architects.</p><p><a href="https://www.rprod.com/en/games/7-wonders" target="_blank" rel="noopener">7 Wonders · reglas del editor</a></p></details>
   <details><summary>UNO: puntúa quien gana la mano</summary><p>La variante clásica da todos los puntos de las cartas restantes a quien terminó su mano: cartas numéricas por su valor, acciones de +2, salto y cambio de sentido por 20, comodines clásicos por 50. La meta habitual es 500. «Contar cartas» hace esta suma y la prepara para el ganador.</p><p>Las ediciones especiales pueden cambiar los valores. Para acumular penalizaciones por jugador, usa «Tu propio juego» con menor puntaje y una meta acordada.</p><p><a href="https://service.mattel.com/instruction_sheets/M2062-0920.pdf" target="_blank" rel="noopener">Reglas de UNO · Mattel</a></p></details>
@@ -293,6 +307,7 @@ function commit(change, message, redraw = true) {
   const next = E.clone(previous);
   change(next);
   next.updatedAt = new Date().toISOString();
+  E.checkChange(previous,next);
   const valid = E.validateGame(next);
   const h = histories.get(valid.id) || { undo: [], redo: [] };
   h.undo.push(previous); if (h.undo.length > 40) h.undo.shift(); h.redo = [];
@@ -339,12 +354,12 @@ function editPlayer(id) {
   if (g.mode === 'catan') {
     const c = g.config;
     fields = `<section class="editor-section"><h3>En el tablero</h3>
-    ${sheetField('settlements','Poblados','1 PV por poblado.',0,9)}
-    ${sheetField('cities','Ciudades','El botón + mejora un poblado. Incluye las metrópolis.',0,4)}
+    ${sheetField('settlements','Poblados',editor.stats.settlements>5?'Reconstruye primero la ciudad tumbada.':'1 PV por poblado.',0,Math.max(5,editor.stats.settlements))}
+    ${sheetField('cities','Ciudades','El + mejora un poblado y el − lo devuelve. Incluye metrópolis.',0,4)}
     <label class="check"><input type="checkbox" id="raw-counts"><span>Corregir cantidades<small class="muted">Permite cambiar el número de ciudades sin descontar poblados.</small></span></label>
-    ${sheetField('vpCards','Cartas de victoria',c.citiesKnights?'Constitución e Imprenta.':'Ocultas en Mesa durante la partida.')}
-    ${c.citiesKnights?sheetField('metropolises','Metrópolis','2 PV adicionales por ciudad mejorada.',0,3):''}
+    ${!c.citiesKnights?sheetField('vpCards','Cartas de victoria','Ocultas en Mesa durante la partida.',0,Math.max(editor.stats.vpCards,E.cardLimit(g))):''}
     ${c.seafarers||c.other?sheetField('scenario',c.seafarers?'Puntos especiales':'PV de escenario','Solo bonificaciones, sin contar el poblado.'):''}</section>
+    ${c.citiesKnights?namedFields(editor.stats):''}
     <section class="editor-section"><h3>Logros exclusivos</h3>${sheetToggle('longestRoad', c.seafarers?'Gran ruta comercial · +2':'Gran carretera / ruta comercial · +2', 'Asigna según la ruta continua del tablero.')}${!c.citiesKnights?sheetToggle('largestArmy','Mayor ejército · +2','Al menos 3 caballeros jugados; aplica las reglas de empate.'):''}${c.harbor?sheetToggle('harborCaptain','Capitán del puerto · +2','Solo con este escenario habilitado.'):''}${c.citiesKnights?sheetToggle('merchant','Mercader · +1','Para quien controla actualmente al Mercader.'):''}<p class="hint">Si el logro cambia de dueño, se quita automáticamente al anterior.</p></section>
     ${c.citiesKnights?`<section class="editor-section">${sheetField('defender','Puntos de Defensor','1 por defensa en solitario.')}</section>${knightEditor(editor.stats)}`:''}
     <section class="editor-section">${sheetField('custom','Ajuste de puntos','Corrección positiva o negativa.',-999999)}</section>`;
@@ -372,6 +387,7 @@ function readEditor() {
   const stats = E.clone(editor.stats);
   document.querySelectorAll('[data-stat]').forEach(input => { stats[input.dataset.stat] = input.type === 'checkbox' ? input.checked : E.integer(input.value,Number(input.min),Number(input.max)); });
   if (game().mode === 'catan') {
+    if (game().config.citiesKnights) readNamedFields(stats);
     if (game().config.citiesKnights) E.setKnights(stats,Array.from(document.querySelectorAll('[data-knight]'),input=>Number(input.value)));
     E.validateCatan(stats);
   }
@@ -380,6 +396,7 @@ function readEditor() {
 function updateEditorPreview() {
   try {
     const stats = readEditor(), candidate = E.clone(game()); candidate.stats[editor.id] = stats;
+    if(candidate.mode==='catan') E.checkChange(game(),candidate);
     $('#editor-total').textContent = fmt(E.total(candidate,editor.id));
     $('#breakdown').innerHTML = Object.entries(E.parts(candidate,editor.id)).filter(([,v])=>v!==0).map(([k,v])=>`<span>${esc(k)}: ${fmt(v)}</span>`).join('');
     if ($('#science-result')) { const science = E.science(stats); $('#science-result').textContent = `Ciencia: ${fmt(science.score)} puntos. Mejor combinación: ${science.counts[0]} tablillas, ${science.counts[1]} engranajes y ${science.counts[2]} compases.`; }
@@ -418,15 +435,37 @@ function finishGame() {
   if (g.mode==='catan') {
     const eligible = g.players.filter(p=>E.total(g,p.id)>=g.config.target);
     if (!eligible.length) return toast('Todavía nadie alcanzó la meta de Catán. La partida queda guardada y puedes continuar después.');
-    openDialog('Confirmar victoria de Catán', `<p class="hint">Elige a quien alcanzó la meta durante su propio turno.</p><div class="field" style="margin-top:18px"><label for="winner">Ganador en su turno</label><select id="winner" name="winner">${eligible.map(p=>`<option value="${p.id}">${esc(p.name)} · ${fmt(E.total(g,p.id))} puntos</option>`).join('')}</select></div>`, '<button class="btn" type="submit">Confirmar victoria</button>', f=>{commit(n=>{n.finished=true;n.winnerId=f.get('winner');},'Resultado guardado.');closeDialog();});
+    openDialog('Confirmar victoria de Catán', `<p class="hint">Elige a quien alcanzó la meta en su turno.${g.players.length>4?' En turnos por parejas, confirma quién la alcanzó primero en su propia fase.':''}</p><div class="field" style="margin-top:18px"><label for="winner">Ganador en su turno</label><select id="winner" name="winner">${eligible.map(p=>`<option value="${p.id}">${esc(p.name)} · ${fmt(E.total(g,p.id))} puntos</option>`).join('')}</select></div>`, '<button class="btn" type="submit">Confirmar victoria</button>', f=>{commit(n=>{n.finished=true;n.winnerId=f.get('winner');},'Resultado guardado.');closeDialog();});
   } else confirmAction('Finalizar partida','El resultado quedará guardado en «Mis partidas». Podrás corregirlo cuando lo necesites.','Guardar resultado',()=>commit(n=>{n.finished=true;},'Resultado guardado.'));
 }
 function resolveAttack() {
   const g=game();
   if (g.mode!=='catan' || g.finished || !g.config.citiesKnights) return;
   const d=E.defense(g);
-  if (!d.attack) return;
-  confirmAction('Resolver el ataque bárbaro',`${attackOutcome(g,d)} Todos los caballeros quedarán desactivados. Aplica también los cambios en el tablero.`, 'Resolver ataque', () => commit(E.resolveCatanAttack,'Ataque resuelto. Puedes deshacerlo.'));
+  const early=(g.barbarianSteps||0)<E.voyage;
+  const sideways=!d.safe && d.affected.some(id=>g.stats[id].settlements>=5);
+  const first=g.attacks===0;
+  const title=early?'¿Llegó el barco en el tablero?':'Ataque bárbaro';
+  const forecast=E.clone(g);
+  E.resolveCatanAttack(forecast);
+  const result=d.affected.length ? d.affected.map(id=>{
+    const p=g.players.find(x=>x.id===id);
+    const effect=d.safe?(d.affected.length>1?'Carta de progreso':'Defensor +1 PV'):'Ciudad → poblado';
+    return `<div class="ck-effect" style="--piece:${piece(p)}"><span><b>${esc(p.name)}</b><small>${effect}</small></span><strong>${fmt(E.total(g,id))} → ${fmt(E.total(forecast,id))} PV</strong></div>`;
+  }).join(''):`<p>${attackOutcome(g,d)}</p>`;
+  const info=[
+    early?'El contador marca '+(g.barbarianSteps||0)+'/'+E.voyage+'. Confirma solo si llegó en el tablero.':'',
+    d.safe && d.affected.length>1?'Empate. Cada defensor indicado elige un mazo y roba una carta de progreso.':'',
+    sideways?'Si faltan poblados, tumba la ciudad. Debes reconstruirla primero.':'',
+    'Desactiva los caballeros y devuelve el barco al inicio.',
+    first?'Primer ataque. Coloca el ladrón en el desierto'+(g.config.seafarers?' y el pirata según el escenario':'')+'.':''
+  ];
+  openDialog(title,`<p class="ck-verdict">Defensa ${d.strength} · Bárbaros ${d.attack}</p>${result}
+    ${info.filter(Boolean).map(t=>`<p class="hint">${t}</p>`).join('')}`,
+    button('close-dialog','Cancelar','secondary')+'<button class="btn" type="submit">Resolver ataque</button>',()=>{
+      commit(E.resolveCatanAttack,'Ataque resuelto · Puedes deshacerlo.');
+      closeDialog();
+    });
 }
 function unoHelper() {
   const g=game();
@@ -472,6 +511,10 @@ document.addEventListener('click', event=>{
   const el=event.target.closest('[data-action]');if(!el||el.disabled)return;
   const action=el.dataset.action;
   try {
+    if (view==='game' && game()?.mode==='catan' && !game().finished && game().config.citiesKnights &&
+        game().barbarianSteps>=E.voyage && ['ck-knight','ck-promote','ck-promotions','ck-award','ck-take','bank-move','edit-player','sea-move','finish'].includes(action)) {
+      return resolveAttack();
+    }
     if(action==='nav')go(el.dataset.view);
     else if(action==='theme'){data.theme=data.theme==='dark'?'light':'dark';save();render();}
     else if(action==='choose-mode')startSetup(el.dataset.mode);
@@ -564,7 +607,7 @@ document.addEventListener('input',event=>{
 });
 document.addEventListener('change',event=>{
   if(event.target.id==='raw-counts') $('#stat-cities').readOnly=!event.target.checked;
-  if(event.target.matches('[data-knight]'))updateEditorPreview();
+  if(event.target.matches('[data-knight],[data-progress],[data-metro],#clear-metro,#clear-progress'))updateEditorPreview();
   if(event.target.closest('.ck-setup')){
     try { catanSetupChange(event.target); } catch(e) { $('#setup-error').textContent=e.message; }
     return;

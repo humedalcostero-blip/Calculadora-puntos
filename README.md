@@ -66,12 +66,16 @@ Catán admite 3–6 participantes (5–6 con ampliación), 7 Wonders 3–7, UNO 
 
 Selecciona 3, 4, 5 o 6 jugadores y el color de cada participante. Con 5 o 6 se indica la ampliación. Puedes activar Navegantes y Ciudades y Caballeros por separado o combinarlos. Si desmarcas ambas opciones, juegas al juego base. El inicio estándar asigna dos poblados, o un poblado y una ciudad con Ciudades y Caballeros. Desmárcalo para empezar en cero.
 
-**Banco** conserva los asientos. Con cinco o seis personas abre en Construir. Usa Todo para ver los controles juntos o cambia a Caballeros o Navegantes según las expansiones elegidas. Cada cambio se guarda y se puede deshacer. Pulsa un nombre para editar la ficha, los logros o las cantidades.
+**Banco** conserva los asientos. Abre en Construir para mostrar de 3 a 6 jugadores. Elige Caballeros, Navegantes o Logros según la jugada. Todo reúne los controles por jugador. Cada cambio se guarda y se puede deshacer. Pulsa un nombre para editar la ficha, los logros o las cantidades.
 
-- **↑ Ciudad** reemplaza un poblado y suma un punto neto. El botón + de ciudades de la ficha aplica la misma mejora. Para anotar ciudades iniciales o reconstruir un tablero, usa «Corregir cantidades».
-- **Caballeros** muestra las fichas disponibles, inactivas y activas. Toca una ficha libre de nivel 1 para contratarla, y vuelve a tocarla para activarla. Para ascender, toca una ficha libre de rango superior o pulsa Ascender. Comprueba los recursos y requisitos en el tablero. Avanzar lleva la cuenta manual del barco bárbaro. Resolver ataque aplica el resultado, desactiva los caballeros y reinicia ese contador.
+- **↑ Ciudad** reemplaza un poblado y suma un punto neto. En la ficha, + aplica la misma mejora y − devuelve el poblado. Para anotar ciudades iniciales o reconstruir un tablero, usa «Corregir cantidades».
+- **Caballeros** muestra las fichas disponibles, inactivas y activas. Toca una ficha libre de nivel 1 para contratarla, y vuelve a tocarla para activarla. Para ascender, toca una ficha libre de rango superior o pulsa Ascender. Hay dos piezas de cada nivel. El ascenso de 2 a 3 requiere Política de nivel 3. Verifica recursos, ubicación y el límite de un ascenso por caballero por turno en el tablero.
+- **Barco bárbaro** avanza con el símbolo del dado de eventos. El séptimo avance abre la vista previa con los totales de cada afectado. Si llevas el avance en el tablero físico, puedes usar Resolver ataque directamente. Al confirmar se desactivan los caballeros y se reinicia el recorrido. Deshacer revierte el ataque entero. Si te equivocaste en el último avance, cancela y usa Deshacer o Corregir último avance.
+- **Defensa** suma la fuerza activa y la compara con todas las ciudades, incluidas las metrópolis. En igualdad, Catán resiste. El mayor defensor suma 1 PV. Si empatan, cada uno elige una carta de progreso de un mazo, sin sumar el punto de Defensor. Cuando ganan los bárbaros, pierden una ciudad quienes menos aportaron entre los que tienen ciudades vulnerables. Si se agotan los poblados, tumba la pieza de ciudad y reconstrúyela primero.
+- **Logros** permite marcar Imprenta y Constitución al recibirlas. Solo hay una de cada una. El Mercader transfiere su punto al nuevo titular. Para la metrópolis, elige el área del primer nivel 4. Al llegar el primero al nivel 5, toca la misma área para asegurarla o tomarla. La aplicación registra al titular y sus 2 PV adicionales. Verifica los niveles reales y las ciudades disponibles en el tablero.
+- **Juego base** y Navegantes sin Ciudades y Caballeros permiten anotar las cartas de victoria al revelarlas. El máximo conjunto es cinco. En Logros puedes asignar Mayor ejército con al menos 3 caballeros jugados. Comprueba en el tablero los 5 tramos continuos mínimos de la ruta, los cortes y los empates antes de cambiar el titular. Con Navegantes el control de ruta está en la pestaña de esa expansión.
 - **Navegantes** incluye tres controles por jugador.
-  - **Nueva isla** registra el primer poblado. En Rumbo a nuevas orillas, Las cuatro o seis islas y A través del desierto añade también 2 puntos especiales, para un total de 3 PV. En otros escenarios añade solo el poblado. La confirmación indica el total antes de aplicarlo.
+  - **Nueva isla** registra el primer poblado. En Rumbo a nuevas orillas, Las cuatro o seis islas y A través del desierto añade también 2 puntos especiales, para un total de 3 PV. En Nuevo mundo suma el poblado y 1 PV adicional. En Niebla y Otro escenario añade solo el poblado. Confirma que sea la primera construcción del jugador en esa isla o región elegible. La confirmación indica el total antes de aplicarlo.
   - **Gran ruta comercial** otorga 2 PV a un único jugador. Toca al nuevo titular para transferirlos o al titular actual para retirarlos. Comprueba en el tablero a quién le corresponde.
   - **Puntos especiales** suma 1 PV por toque. El total incluye las bonificaciones de Nueva isla y se puede corregir en la ficha.
 
@@ -85,10 +89,19 @@ Selecciona 3, 4, 5 o 6 jugadores y el color de cada participante. Con 5 o 6 se i
 | Las cuatro islas o Las seis islas | 13 | 15 |
 | Las islas de la niebla | 12 | 14 |
 | A través del desierto | 14 | 16 |
+| Nuevo mundo | 12 | 14 |
 
-La meta se puede editar. En Otro escenario, indica la meta final, usa los ajustes manuales y verifica en la mesa las condiciones especiales. Las sugerencias se basan en los reglamentos de 2025 de [Navegantes](https://www.catan.com/seafarers) y [Ciudades y Caballeros](https://www.catan.com/cities-knights).
+La variante Capitán del puerto suma 1 PV a la meta sugerida. Asígnala en Logros al primer jugador con 3 puntos de puerto y transfiérela si otro lo supera. La meta se puede editar. En Otro escenario, indica la meta final, usa los ajustes manuales y verifica en la mesa las condiciones especiales. Las sugerencias se basan en los reglamentos de 2025 de [Navegantes](https://www.catan.com/seafarers) y [Ciudades y Caballeros](https://www.catan.com/cities-knights).
 
-Las partidas anteriores conservan sus cantidades y metas. Si ya había caballeros inactivos, anótalos una vez en la ficha, en Corregir caballeros. Las partidas anteriores de Navegantes conservan los puntos y la titularidad de la ruta. En las que no tengan un escenario registrado, las bonificaciones se anotan manualmente.
+En partidas de 5 o 6 con turnos por parejas, confirma quién alcanzó la meta en su propia fase antes de seguir. La calculadora no controla el orden de juego ni la disposición del tablero.
+
+Las partidas anteriores conservan sus cantidades y metas. Si había cartas de progreso o metrópolis anotadas sin identificar, abre la ficha del titular y marca los nombres o niveles correspondientes antes de anotar otros. Los puntos anteriores se conservan hasta que identifiques o corrijas las piezas. Si ya había caballeros inactivos, anótalos una vez en la ficha, en Corregir caballeros. Las partidas anteriores de Navegantes conservan los puntos y la titularidad de la ruta. En las que no tengan un escenario registrado, las bonificaciones se anotan manualmente.
+
+### Referencias de Catán
+
+- [Reglamentos de CATAN y sus ampliaciones para 5–6](https://www.catan.com/understand-catan/game-rules)
+- [Preguntas oficiales sobre ataques, mejoras y metrópolis](https://www.catan.com/faq/cities-knights)
+- [Preguntas oficiales sobre rutas e islas](https://www.catan.com/faq/seafarers)
 
 ## Partidas y copias
 

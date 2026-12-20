@@ -4,7 +4,7 @@ const pieceColors = [
   ['Rojo','#c34439'],['Azul','#2870bc'],['Naranja','#e89023'],['Blanco','#b4b8bd'],
   ['Verde','#278453'],['Café','#895335'],['Morado','#8962b4'],['Negro','#41444d']
 ];
-const maps = {shores:'Rumbo a nuevas orillas', islands:'Las cuatro islas', fog:'Las islas de la niebla', desert:'A través del desierto', custom:'Otro escenario'};
+const maps = {shores:'Rumbo a nuevas orillas', islands:'Las cuatro islas', fog:'Las islas de la niebla', desert:'A través del desierto', world:'Nuevo mundo', custom:'Otro escenario'};
 function seaName(c,n) {
   return c.seaMap==='islands' && n>4 ? 'Las seis islas' : maps[c.seaMap] || maps.custom;
 }
@@ -15,6 +15,7 @@ function initCatanSetup(s,previous,template) {
     const last=previous?.config.seaMap ? previous.config : null;
     c.seafarers=last?.seafarers ?? true;
     c.citiesKnights=last?.citiesKnights ?? true;
+    c.harbor=last?.harbor ?? false;
     c.seaMap=last?.seaMap || 'shores';
     c.target=E.suggestedGoal(c) ?? last?.target ?? 14;
   }
@@ -60,7 +61,7 @@ function catanSetupHTML(s) {
 
         ${c.seafarers?`<div class="field"><label for="seaMap">Escenario de Navegantes</label><select id="seaMap" name="seaMap">${Object.keys(maps).map(k=>`<option value="${k}" ${c.seaMap===k?'selected':''}>${seaName({seaMap:k},n)}</option>`).join('')}</select></div>`:''}
         <div class="ck-goal"><label for="target">Meta de victoria</label><input id="target" name="target" type="number" min="1" max="999999" inputmode="numeric" required value="${c.target}"><b>PV</b></div>
-        <p class="hint">${goal===null?'Indica la meta final acordada para el escenario.':`Sugerencia de ${goal} PV${c.seafarers&&c.citiesKnights?' ('+(goal-2)+' del escenario + 2 de la expansión)':''}. Puedes editarla.`}</p>
+        <p class="hint">${goal===null?'Indica la meta final acordada para el escenario.':`Sugerencia de ${goal} PV${c.seafarers&&c.citiesKnights?' ('+(goal-2-Number(c.harbor))+' del escenario + 2 de la expansión)':''}${c.harbor?' · Incluye 1 PV por Capitán del puerto':''}. Puedes editarla.`}</p>
         <label class="ck-option"><input type="checkbox" name="standardStart" ${c.standardStart?'checked':''}>Inicio estándar · ${c.citiesKnights?'1 poblado y 1 ciudad':'2 poblados'}</label>
         <p class="hint">Desmarca para comenzar en cero.</p>
         <details ${s.more?'open':''}><summary>Nombre y otras reglas</summary>
@@ -76,7 +77,7 @@ function catanSetupHTML(s) {
 function catanSetupChange(el) {
   const s=setup,c=s.config,old=E.suggestedGoal(c);
   const selected=el.name,idx=el.dataset.colorIndex;
-  if (idx===undefined && !['seafarers','citiesKnights','seaMap','standardStart'].includes(selected)) return;
+  if (idx===undefined && !['seafarers','citiesKnights','seaMap','standardStart','harbor'].includes(selected)) return;
   readSetup();
   if (idx!==undefined) {
     const p=s.players[Number(idx)],color=Number(el.value),other=s.players.find(o=>o.color===color);
@@ -107,7 +108,8 @@ function catanSetupFields(s,f) {
 }
 function catanStatus(g,s) {
   const c=g.config;
-  return [s.longestRoad?(c.seafarers?'Gran ruta comercial +2':'Gran ruta +2'):'',c.citiesKnights&&s.merchant?'Mercader':'',!c.citiesKnights&&s.largestArmy?'Ejército':'',c.harbor&&s.harborCaptain?'Puerto':'',c.citiesKnights&&s.metropolises?'Metrópolis × '+s.metropolises:'',c.citiesKnights&&s.defender?'Defensor +'+s.defender:''].filter(Boolean).join(' · ');
+  return [s.longestRoad?(c.seafarers?'Gran ruta comercial +2':'Gran ruta +2'):'',c.citiesKnights&&s.merchant?'Mercader +1':'',
+    c.citiesKnights&&s.vpCards?(s.progress?Object.keys(s.progress).map(k=>E.progressNames[k]+' +1').join(' · '):'Cartas +'+s.vpCards):'',!c.citiesKnights&&s.largestArmy?'Ejército +2':'',c.harbor&&s.harborCaptain?'Puerto +2':'',c.citiesKnights&&s.metropolises?(s.metro?Object.keys(s.metro).map(k=>E.metroNames[k]+' +2').join(' · '):'Metrópolis × '+s.metropolises):'',c.citiesKnights&&s.defender?'Defensor +'+s.defender:''].filter(Boolean).join(' · ');
 }
 function seaButtons(g,p) {
   const s=g.stats[p.id];
@@ -138,10 +140,10 @@ function promotions(g,only,rank) {
     for (let i=0;i<4;i++) {
       const from=Math.floor(i/2)+1;
       if (!slots[i] || (rank && rank!==from+1) || !slots.slice(from*2,from*2+2).includes(0)) continue;
-      choices.push(button('ck-promote',`${esc(p.name)} · ${from} → ${from+1} · ${slots[i]===2?'Activo':'Inactivo'} · ficha ${i%2+1}`,'secondary wide',`data-id="${p.id}" data-slot="${i}"`));
+      choices.push(button('ck-promote',`${esc(p.name)} · ${from} → ${from+1} · ${slots[i]===2?'Activo':'Inactivo'} · ficha ${i%2+1}${from===2?' · Confirmo Política 3+':''}`,'secondary wide',`data-id="${p.id}" data-slot="${i}"`));
     }
   }
-  openDialog('Ascender caballero',`<p class="hint">Se conserva su estado. Comprueba en el tablero el coste y el requisito de Política para el nivel 3.</p><div class="stack">${choices.join('')||'<p>No hay un caballero disponible para este ascenso. Contrata uno de nivel 1 o revisa las fichas libres.</p>'}</div>`);
+  openDialog('Ascender caballero',`<p class="hint">Se conserva su estado. Solo un ascenso por caballero y turno. Para pasar de 2 a 3 necesitas Política de nivel 3 o superior.</p><div class="stack">${choices.join('')||'<p>No hay un caballero disponible para este ascenso. Contrata uno de nivel 1 o revisa las fichas libres.</p>'}</div>`);
 }
 function knightEditor(stats) {
   return `<details class="editor-section"><summary>Corregir caballeros</summary><p class="hint">En partidas antiguas, identifica aquí las fichas inactivas que ya tenías.</p>${E.knightStates(stats).map((v,i)=>
@@ -151,10 +153,11 @@ function ckStep(el) {
   const key=el.dataset.key, delta=Number(el.dataset.delta),input=$('#stat-'+key);
   const value=E.integer(input.value||0,Number(input.min),Number(input.max))+delta;
   if(value<Number(input.min)||value>Number(input.max))return;
-  if (key==='cities' && game().mode==='catan' && delta===1 && !$('#raw-counts').checked) {
+  if (key==='cities' && game().mode==='catan' && !$('#raw-counts').checked) {
     const field=$('#stat-settlements'),n=E.integer(field.value,0,9);
-    if(!n)throw Error('No tienes un poblado que mejorar. Para anotar una ciudad inicial, selecciona «Corregir cantidades».');
-    field.value=n-1;
+    if(delta===1&&!n)throw Error('No tienes un poblado que mejorar. Para anotar una ciudad inicial, selecciona «Corregir cantidades».');
+    if(delta===-1&&n>=5)throw Error('Usa «Corregir cantidades» si no corresponde devolver un poblado.');
+    field.value=n-delta;
   }
   input.value=value;
   updateEditorPreview();
@@ -162,7 +165,7 @@ function ckStep(el) {
 function tableHTML(g) {
   const c=g.config;
   const rows=g.players.map(p=>{
-    const s=g.stats[p.id],total=E.total(g,p.id)-(!c.citiesKnights?s.vpCards:0);
+    const s=g.stats[p.id],total=E.visibleTotal(g,p.id);
     return {...p,total};
   }).sort((a,b)=>b.total-a.total);
   return `<div class="ck-table">
@@ -174,12 +177,12 @@ function tableHTML(g) {
       return `<button type="button" class="ck-line" style="--piece:${piece(p)}" data-action="edit-player" data-id="${p.id}">
         <span class="ck-place">${rows.findIndex(q=>q.total===p.total)+1}</span>
         <span><strong>${esc(p.name)}</strong><small>${s.settlements} pobl. · ${s.cities} ciud.${c.citiesKnights?' · Fuerza '+E.knightStrength(s):''}</small>
-        ${c.seafarers?`<small>Puntos especiales · ${s.scenario}</small>`:''}
+        ${c.seafarers&&s.scenario?`<small>Puntos especiales · ${s.scenario}</small>`:''}
         ${extra?`<small class="ck-logros">${extra}</small>`:''}</span>
         <span class="ck-pv">${fmt(p.total)}<small>${p.total>=c.target?'Meta':'Faltan '+fmt(c.target-p.total)}</small></span>
       </button>`;
     }).join('')}</div>
-    <p class="bank-hint">${c.citiesKnights?'Barco bárbaro · '+(g.barbarianSteps||0)+(g.barbarianSteps===1?' avance.':' avances.'):'Clasificación pública sin cartas de victoria ocultas.'} Toca un jugador para corregir su ficha.</p>
+    <p class="bank-hint">${c.citiesKnights?'Barco bárbaro · '+Math.min(E.voyage,g.barbarianSteps||0)+'/'+E.voyage+'.':'Clasificación pública sin cartas de victoria ocultas.'} Toca un jugador para corregir su ficha.</p>
     <p class="bank-hint">Usa Banco para registrar movimientos y finalizar.</p>
   </div>`;
 }
@@ -205,6 +208,10 @@ function catanAction(action,el) {
     render();
     window.scrollTo({top:0});
     $('.ck-filter [aria-pressed=true]').focus({preventScroll:true});
+  } else if (action==='ck-award') awardAction(g,p,key);
+  else if (action==='ck-take') {
+    commit(n=>E.metropolis(n,id,key),p.name+' · Metrópolis de '+E.metroNames[key]);
+    closeDialog();
   } else if (action==='sea-move') {
     const bonus=E.islandBonus(g.config);
     const message={
@@ -215,7 +222,7 @@ function catanAction(action,el) {
     const move=()=>commit(n=>E.seaMove(n,id,key),p.name+' · '+message);
     if (key==='landing') {
       const detail=bonus
-        ? 'Incluye el poblado y 2 puntos especiales. Confirma que corresponde la bonificación.'
+        ? `Incluye el poblado y ${bonus===1?'1 punto especial':'2 puntos especiales'}. Confirma que es una zona nueva para este jugador.`
         : 'Se anotará solo el poblado. Añade cualquier bonificación con «Puntos especiales».';
       confirmAction('Nueva isla',`¿Registrar el primer poblado de ${esc(p.name)} en esta isla o zona? ${detail}`,`Anotar +${1+bonus} PV`,move);
     } else move();
@@ -225,8 +232,11 @@ function catanAction(action,el) {
     if (!up && !v && i>=2) return promotions(g,id,1+Math.floor(i/2));
     commit(n=>E.moveKnight(n,id,i,up),p.name+' · '+(up?'Ascenso':!v?'Caballero contratado':v===1?'Caballero activo':'Caballero inactivo'));
     if(up)closeDialog();
+  } else if(action==='ck-back-step' && g.config.citiesKnights && g.barbarianSteps>=E.voyage) {
+    commit(n=>{n.barbarianSteps=E.voyage-1;},'Se corrigió la posición del barco.');
   } else if(action==='ck-advance' && g.config.citiesKnights) {
-    commit(n=>{n.barbarianSteps=(n.barbarianSteps||0)+1;},'Barco bárbaro · Avanza una casilla');
+    commit(E.advanceBarbarians);
+    if (game().barbarianSteps===E.voyage) resolveAttack();
   }
 }
 document.addEventListener('fullscreenchange',()=>{
@@ -236,13 +246,89 @@ document.addEventListener('fullscreenchange',()=>{
 
 const bankFilters=new Map();
 function bankMode(g) {
-  return bankFilters.get(g.id) || (g.players.length>=5?'build':'all');
+  return bankFilters.get(g.id) || 'build';
 }
 function bankFilterBar(g) {
-  const options=[['all','Todo'],['build','Construir']];
+  const options=[['build','Construir']];
   if(g.config.citiesKnights)options.push(['knights','Caballeros']);
   if(g.config.seafarers)options.push(['sea','Navegantes']);
-  if(options.length===2)return '';
+  options.push(['awards','Logros'],['all','Todo']);
   return `<div class="ck-filter" role="group" aria-label="Controles del banco">${options.map(([key,label])=>
     `<button type="button" data-action="ck-filter" data-filter="${key}" aria-pressed="${bankMode(g)===key}">${label}</button>`).join('')}</div>`;
+}
+
+// Fast scoring stays separate from scenario bonuses, even with both expansions.
+function awardButtons(g,p) {
+  const s=g.stats[p.id], c=g.config;
+  const act=(key,label,detail,held=false,disabled=false)=>`<button type="button" data-action="ck-award" data-id="${p.id}" data-key="${key}" aria-label="${esc(p.name)}, ${label}, ${detail}" ${held?'class="held"':''} ${disabled?'disabled':''}><span>${label}</span><b>${held?'✓ ':''}${detail}</b></button>`;
+  const tile=(key,name,value)=>act(key,name,'+'+value+' PV',s[key]);
+  const full=E.cardCount(g)>=E.cardLimit(g);
+  const progress=Object.entries(E.progressNames).map(([key,name])=>{
+    const owner=E.namedOwner(g,'progress',key);
+    return act(key,name,'+1 PV',owner?.id===p.id,!!owner||full);
+  }).join('');
+  return `<div class="ck-awards">
+    ${c.citiesKnights?progress+tile('merchant','Mercader',1)+act('metro','Metrópolis',s.metropolises?2*s.metropolises+' PV':'+2 PV',s.metropolises>0)
+      :act('vpCards','Carta oculta','+1 PV',false,full)+tile('largestArmy','Ejército',2)}
+    ${!c.seafarers?tile('longestRoad','Gran ruta',2):''}
+    ${c.harbor?tile('harborCaptain','Capitán',2):''}
+  </div>`;
+}
+function awardAction(g,p,key) {
+  const id=p.id,s=g.stats[id];
+  if (key==='metro') {
+    const unknown=g.players.find(x=>g.stats[x.id].metropolises && !g.stats[x.id].metro);
+    if (unknown) return toast('Identifica las metrópolis de '+unknown.name+' en su ficha antes de asignar otra.');
+    const rows=Object.entries(E.metroNames).map(([type,name])=>{
+      const owner=E.namedOwner(g,'metro',type);
+      const locked=owner && g.stats[owner.id].metro[type]===5;
+      const same=owner?.id===id;
+      const label=locked?'Nivel 5 · asegurada':!owner?'Nivel 4 · +2 PV':same?'Asegurar en nivel 5':'Tomar en nivel 5 · +2 PV';
+      return `<button type="button" class="ck-metropolis" data-action="ck-take" data-key="${type}" data-id="${id}" ${locked||(!same&&s.metropolises>=s.cities)?'disabled':''}><strong>${name} · ${owner?esc(owner.name):'Libre'}</strong><small>${label}</small></button>`;
+    }).join('');
+    return openDialog('Metrópolis · '+esc(p.name),`<p class="hint">Confirma en el tablero quién llegó primero al nivel indicado. Al tomar una metrópolis, sus 2 PV pasan al nuevo dueño.</p><div class="stack">${rows}</div><p class="hint">${s.cities<=s.metropolises?'Necesitas una ciudad libre para recibir otra metrópolis. ':''}Para corregir un nivel, abre la ficha.</p>`);
+  }
+  if (key==='vpCards'||Object.hasOwn(E.progressNames,key)) {
+    const unknown=g.config.citiesKnights && g.players.find(x=>g.stats[x.id].vpCards && !g.stats[x.id].progress);
+    if(unknown) return toast('Identifica la carta de '+unknown.name+' en su ficha antes de anotar otra.');
+    return commit(n=>E.addCard(n,id,key),p.name+' · '+(E.progressNames[key]||'Carta oculta')+' +1 PV');
+  }
+  const names={merchant:'Mercader',largestArmy:'Mayor ejército',longestRoad:'Gran ruta',harborCaptain:'Capitán del puerto'};
+  commit(n=>E.claim(n,id,key),p.name+' · '+names[key]+(s[key]?' retirado':' asignado'));
+}
+function namedFields(s) {
+  const oldCard=!s.progress && s.vpCards;
+  const oldMetro=!s.metro && s.metropolises;
+  return `<section class="editor-section">
+    <h3>Cartas de victoria</h3>
+    ${oldCard?`<p class="hint">Tienes ${s.vpCards} PV anteriores. Identifica cada carta para conservarlos o elige «Corregir» para quitar esos puntos.</p><label class="ck-option"><input type="checkbox" id="clear-progress">Corregir cartas anteriores</label>`:''}
+    ${Object.entries(E.progressNames).map(([key,label])=>`<label class="ck-option"><input type="checkbox" data-progress="${key}" ${s.progress?.[key]?'checked':''}>${label} · +1 PV</label>`).join('')}
+    <h3>Metrópolis</h3>
+    ${oldMetro?`<p class="hint">Metrópolis anteriores · ${s.metropolises}. Indica sus áreas y niveles o elige «Corregir» para quitar esos puntos.</p><label class="ck-option"><input type="checkbox" id="clear-metro">Corregir metrópolis anteriores</label>`:''}
+    ${Object.entries(E.metroNames).map(([key,label])=>`<label class="ck-select">${label}<select data-metro="${key}">${[0,4,5].map(v=>`<option value="${v}" ${v===(s.metro?.[key]||0)?'selected':''}>${v?'Nivel '+v:'Sin metrópolis'}</option>`).join('')}</select></label>`).join('')}
+  </section>`;
+}
+function readNamedFields(s) {
+  for (const [field,count] of [['progress','vpCards'],['metro','metropolises']]) {
+    const values={};
+    document.querySelectorAll('[data-'+field+']').forEach(el=>{
+      const value=field==='metro'?Number(el.value):el.checked;
+      if (value) values[el.dataset[field]]=value;
+    });
+    const size=Object.keys(values).length;
+    if (!s[field] && s[count] && !$('#clear-'+field)?.checked) {
+      if (!size) continue;
+      if (size!==s[count]) throw Error('Identifica todas las piezas o marca «Corregir» para cambiar la cantidad anterior.');
+    }
+    s[field]=values;
+    s[count]=size;
+  }
+}
+function fleetControl(g) {
+  const n=Math.min(g.barbarianSteps||0,E.voyage), due=n===E.voyage;
+  const marks=Array.from({length:E.voyage},(_,i)=>`<i class="${i<n?'done':''}"></i>`).join('');
+  const label=due?'Ataque pendiente':'Barco bárbaro +1';
+  return `<button type="button" class="ck-fleet" data-action="${due?'resolve-attack':'ck-advance'}" aria-label="${label}, ${n} de ${E.voyage}">
+    <span>${label}</span><span class="ck-track" aria-hidden="true">${marks}</span><b>${n}/${E.voyage}</b>
+  </button>`;
 }
