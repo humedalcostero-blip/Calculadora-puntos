@@ -98,3 +98,74 @@ test('Límites de participantes y reglas personalizadas',()=>{
 test('Copia JSON conserva todas las puntuaciones y la clasificación',()=>{
   for(const mode of Object.keys(E.MODES)){const g=make(mode);const restored=E.validateGame(JSON.parse(JSON.stringify(g)));assert.deepEqual(E.ranking(restored),E.ranking(g));}
 });
+
+test('Banco de Catán mejora el poblado en una sola acción y respeta las piezas',()=>{
+  const g=make('catan');
+  assert.throws(()=>E.bankMove(g,'p0','cities'));
+  for(let i=0;i<5;i++) E.bankMove(g,'p0','settlements');
+  assert.throws(()=>E.bankMove(g,'p0','settlements'));
+  E.bankMove(g,'p0','cities');
+  assert.equal(E.total(g,'p0'),6);
+  assert.equal(g.stats.p0.settlements,4);
+  assert.equal(g.stats.p0.cities,1);
+  for(let i=0;i<3;i++) E.bankMove(g,'p0','cities');
+  assert.throws(()=>E.bankMove(g,'p0','cities'));
+  assert.throws(()=>E.bankMove(g,'p0','strong',0));
+  assert.throws(()=>E.bankMove(g,'p0','custom'));
+  assert.throws(()=>E.bankMove(g,'unknown','settlements'));
+  g.finished=true;
+  assert.throws(()=>E.bankMove(g,'p0','settlements'));
+  assert.throws(()=>E.bankMove(make('seven'),'p0','cities'));
+});
+test('Banco conserva los escudos de una partida antigua y sincroniza la ficha',()=>{
+  let g=make('catan',6,{citiesKnights:true});
+  Object.assign(g.stats.p0,{basic:1,strong:2,mighty:1,cities:1,merchant:true});
+  g=E.validateGame(g);
+  assert.equal(E.knightActive(g.stats.p0,'basic',0),true);
+  assert.equal(E.knightActive(g.stats.p0,'basic',1),false);
+  E.bankMove(g,'p0','strong',0);
+  E.bankMove(g,'p0','mighty',1);
+  g=E.validateGame(JSON.parse(JSON.stringify(g)));
+  assert.equal(E.knightActive(g.stats.p0,'strong',1),true);
+  assert.equal(E.knightActive(g.stats.p0,'strong',0),false);
+  assert.equal(E.knightStrength(g.stats.p0),9);
+  assert.equal(E.total(g,'p0'),3);
+  g.stats.p0.strong=0;
+  g=E.validateGame(g);
+  assert.equal(E.knightActive(g.stats.p0,'strong',1),false);
+  assert.equal(E.defense(g).strength,7);
+  assert.throws(()=>E.bankMove(g,'p0','mighty',2));
+  assert.throws(()=>E.bankMove(g,'p0','defender',1));
+});
+test('Banco permite activar y desactivar cualquier escudo sin alterar los demás',()=>{
+  const g=make('catan',4,{citiesKnights:true});
+  for(const [type,power] of [['basic',1],['strong',2],['mighty',3]]) {
+    for(const [slot,expected] of [[1,[false,true]],[0,[true,true]],[1,[true,false]],[0,[false,false]]]){
+      E.bankMove(g,'p1',type,slot);
+      assert.deepEqual([0,1].map(i=>E.knightActive(g.stats.p1,type,i)),expected);
+      assert.equal(E.defense(g).strength,power*expected.filter(Boolean).length);
+      assert.equal(E.total(g,'p1'),0);
+    }
+  }
+});
+test('Ataque en Banco y Mesa aplica el premio, respeta empates y protege metrópolis',()=>{
+  const g=make('catan',3,{citiesKnights:true});
+  for(const p of g.players) g.stats[p.id].cities=1;
+  g.stats.p0.metropolises=1;
+  E.bankMove(g,'p1','mighty',1);
+  E.resolveCatanAttack(g);
+  assert.equal(g.stats.p1.defender,1);
+  assert.equal(E.defense(g).strength,0);
+  assert.equal(g.stats.p1.rightKnights,undefined);
+  for(const p of g.players) E.bankMove(g,p.id,'basic',1);
+  E.resolveCatanAttack(g);
+  assert.deepEqual(g.players.map(p=>g.stats[p.id].defender),[0,1,0]);
+  E.resolveCatanAttack(g);
+  assert.deepEqual(g.players.map(p=>g.stats[p.id].cities),[1,0,0]);
+  assert.deepEqual(g.players.map(p=>g.stats[p.id].settlements),[0,1,1]);
+  E.resolveCatanAttack(g);
+  assert.equal(g.stats.p0.cities,1);
+  g.finished=true;
+  assert.throws(()=>E.resolveCatanAttack(g));
+  assert.throws(()=>E.resolveCatanAttack(make('catan')));
+});

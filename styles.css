@@ -13,3 +13,83 @@ dialog{width:min(620px,calc(100% - 32px));max-height:90dvh;border:1px solid var(
 .carioca-setup>.hint{margin:8px 0 16px}.carioca-objectives{display:grid;gap:14px;margin-bottom:16px}.carioca-objective{border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.carioca-objective .field+.field{margin-top:12px}.carioca-objective .section-top{margin-bottom:12px}.carioca-objective .toolbar{gap:5px}.carioca-objective textarea{resize:vertical;width:100%;line-height:1.45;min-height:88px}.carioca-objective h3{white-space:nowrap}.carioca-plan{margin-bottom:22px}.carioca-plan ol{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}.carioca-plan li{padding:14px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}.carioca-plan li.current{background:var(--tint);border-color:var(--brand)}.carioca-plan li>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.carioca-plan li p{margin-top:6px;font-size:.875rem;color:var(--muted)}.round-objective{margin-bottom:20px;overflow-wrap:anywhere}.carioca-notice{margin-bottom:22px}.history-item>div{min-width:0;overflow-wrap:anywhere}.history-item>.icon-btn{flex-shrink:0}.history-item .hint{margin:6px 0}.game-layout .section-top h2{overflow-wrap:anywhere}
 @media(max-width:400px){.carioca-objective{padding:10px}.carioca-objective .section-top{gap:5px}.carioca-objective .toolbar{gap:3px}.carioca-plan li>div{align-items:flex-start;flex-direction:column}}
 @media print{.header,.bottom-nav,.toolbar,.sticky-actions,.round-entry,.round-footer,.skip,dialog,.toast{display:none!important}.main{padding:0;max-width:none}.game-layout{display:block}.panel{box-shadow:none;break-inside:avoid}.rank-row{break-inside:avoid}body{background:white;color:black}}
+
+/* Catán · Banco */
+.bank-home{display:none}
+.bank-heading,.bank-tabs,.bank-bar,.bank-pair,.bank-count,.bank-balance>div:first-child{display:flex;align-items:center;gap:6px}
+.bank-heading{margin-bottom:12px;gap:10px}
+.bank-heading>div:first-child{flex:1;min-width:0}
+.bank-heading h1{font-size:1.4rem;line-height:1.1;overflow-wrap:anywhere}
+.bank-heading small,.bank-hint,.bank-count{color:var(--muted);font-size:.78rem}
+.bank-tabs{border-radius:14px;padding:3px;background:var(--line);gap:0}
+.bank-tabs button{background:none;border:none;border-radius:11px;min-height:44px;padding:0 16px;font-size:.9rem;font-weight:650}
+.bank-tabs button[aria-pressed=true]{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px #0002}
+.bank-open .main{max-width:970px;padding:16px 18px}
+.bank-open .bottom-nav{display:none}
+.bank-open .bank-heading{margin-bottom:4px}
+.bank-summary{position:sticky;top:0;z-index:2;display:flow-root;background:var(--bg)}
+.bank-defense{padding:4px 0}
+.bank-balance{background:#164937;color:#fff;padding:8px 14px;border-radius:15px}
+.bank-balance>div:first-child{justify-content:space-between;font-size:.88rem;font-weight:550}
+.bank-balance b{font-size:1.28rem;vertical-align:middle;margin-left:3px}
+.bank-balance strong{font-size:.8rem;background:#ffdc99;color:#573401;border-radius:8px;padding:3px 8px}
+.bank-balance.safe strong{background:#aff0cf;color:#144631}
+.bank-meter{border-radius:6px;height:5px;overflow:hidden;background:#ffffff36;margin:5px 0 7px}
+.bank-meter i{height:100%;display:block;background:#ffce73}
+.safe .bank-meter i{background:#8ee3b9}
+.bank-balance p{font-size:.82rem;line-height:1.3;overflow-wrap:anywhere}
+.bank-hint{margin:5px 0 8px;line-height:1.35;text-align:center}
+.bank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bank-row{padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--player-color);border-radius:15px;min-width:0;box-shadow:var(--shadow);scroll-margin-block:115px 80px}
+.bank-top,.bank-knights{display:grid;align-items:center;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:6px}
+.bank-row button{min-width:0;min-height:44px;border:0;background:none;border-radius:10px;font-weight:650;padding:0 3px;line-height:1.2;scroll-margin-block:135px 84px}
+.bank-row button:active:enabled{transform:scale(.96)}
+.bank-row button:focus-visible{outline-offset:1px}
+.bank-player{text-align:left;overflow-wrap:anywhere}
+.bank-player span{display:block;font-size:.92rem}
+.bank-player svg{width:13px;height:13px;color:var(--muted);vertical-align:middle}
+.bank-player strong{color:var(--brand);font-size:1.25rem}
+.bank-player small{font-size:.72rem}
+.bank-row .bank-build{background:var(--tint);color:var(--brand);display:flex;align-items:center;justify-content:center;gap:6px;font-size:.82rem}
+.bank-build b{font-size:1.18rem}
+.bank-knights{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.bank-pair{gap:4px}
+.bank-pair button{display:grid;place-items:center;position:relative;flex:1;border:1px solid var(--line);background:var(--soft);color:var(--muted)}
+.bank-pair svg{width:28px;height:30px;stroke-width:1.4}
+.bank-pair b{position:absolute;top:50%;transform:translateY(-55%);font-size:.88rem}
+.bank-pair [aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.bank-pair [aria-pressed=true]::after{content:"✓";position:absolute;right:3px;top:1px;font-size:.7rem}
+.bank-count{justify-content:space-between;margin-top:3px;line-height:1.15}
+.bank-count b{color:var(--ink)}
+.bank-bar{position:sticky;bottom:0;z-index:3;padding:9px 0 calc(9px + env(safe-area-inset-bottom));background:var(--bg)}
+.bank-bar .btn{min-height:44px;padding:6px 10px;flex:1;font-size:.9rem}
+.bank-open~.toast{bottom:calc(68px + env(safe-area-inset-bottom));width:max-content}
+@media(max-width:799px){
+  .bank-open .main{padding:6px 10px}
+  .bank-open .header{display:none}
+  .bank-home{display:inline-flex}
+  .bank-heading{gap:6px}
+  .bank-tabs button{padding:0 12px}
+  .bank-heading h1{font-size:1.2rem}
+  .bank-grid{grid-template-columns:minmax(0,1fr);gap:6px}
+  .bank-balance p{height:2.6em;overflow-y:auto}
+  .bank-row{padding:5px 8px}
+  .bank-hint{margin:4px 0 6px}
+  .bank-heading small{font-size:.73rem}
+  .bank-bar .btn{font-size:.82rem;padding:6px;flex:auto}
+}
+@media(max-width:380px){
+  .bank-open .main{padding:5px 6px}
+  .bank-tabs button{padding:0 8px}
+  .bank-heading{gap:4px}
+  .bank-row{padding:5px 6px}
+  .bank-top{gap:4px;grid-template-columns:minmax(0,1.22fr) repeat(2,minmax(0,1fr))}
+  .bank-row .bank-build{font-size:.75rem;gap:4px}
+  .bank-knights{gap:6px}
+  .bank-player span{font-size:.85rem}
+  .bank-bar{gap:4px}
+  .bank-bar .btn{padding:4px 3px;font-size:.77rem}
+  .bank-balance{padding:6px 10px}
+}
+@media(max-height:520px){.bank-summary{position:static}}
+@media print{.bank-summary,.bank-bar{position:static}.bank-bar,.bank-tabs,.bank-heading .icon-btn{display:none}.bank-row{break-inside:avoid}}

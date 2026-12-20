@@ -1,4 +1,4 @@
-const CACHE = 'a-la-mesa-v2-carioca-20260913';
+const CACHE = 'a-la-mesa-v2-catan-banco-1';
 const FILES = ['./','./index.html','./styles.css','./score-engine.js','./app.js','./icon.svg','./manifest.webmanifest'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('a-la-mesa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });

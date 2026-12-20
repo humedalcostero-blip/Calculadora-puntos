@@ -82,8 +82,50 @@
       Líderes: s.leaders, Ciudades: s.cities, Deudas: -s.debt, 'Otros ajustes': s.extra };
   }
   const sum = obj => Object.values(obj).reduce((a, b) => a + b, 0);
+  const knightTypes = ['basic', 'strong', 'mighty'];
+  const knightStrength = s => s.basic + 2 * s.strong + 3 * s.mighty;
+  // Counts remain authoritative for older saves and the full editor.
+  // Only a single active knight on the right needs extra position information.
+  function knightActive(s, type, slot) {
+    return s[type] === 2 || (s[type] === 1 && slot === (s.rightKnights?.includes(type) ? 1 : 0));
+  }
+  function bankMove(g, id, key, slot) {
+    if (g.mode !== 'catan' || g.finished || !g.players.some(p => p.id === id)) throw Error('Movimiento de Catán no disponible.');
+    const s = g.stats[id];
+    if (key === 'settlements') {
+      if (s.settlements >= 5 || s.settlements + s.cities >= 9) throw Error('No quedan poblados disponibles.');
+      s.settlements++;
+    } else if (key === 'cities') {
+      if (!s.settlements || s.cities >= 4) throw Error('Necesitas un poblado y una ciudad disponible.');
+      s.settlements--;
+      s.cities++;
+    } else {
+      if (!g.config.citiesKnights || !knightTypes.includes(key) || ![0, 1].includes(slot)) throw Error('Caballero no disponible.');
+      const active = [knightActive(s, key, 0), knightActive(s, key, 1)];
+      active[slot] = !active[slot];
+      s[key] = Number(active[0]) + Number(active[1]);
+      s.rightKnights = (s.rightKnights || []).filter(k => k !== key);
+      if (!active[0] && active[1]) s.rightKnights.push(key);
+    }
+    validateCatan(s);
+  }
+  function resolveCatanAttack(g) {
+    if (g.mode !== 'catan' || !g.config.citiesKnights || g.finished) throw Error('Ataque no disponible.');
+    const d = defense(g);
+    if (!d.attack) return;
+    if (d.safe && d.affected.length === 1) g.stats[d.affected[0]].defender++;
+    if (!d.safe) for (const id of d.affected) {
+      g.stats[id].cities--;
+      g.stats[id].settlements++;
+    }
+    for (const p of g.players) {
+      const s = g.stats[p.id];
+      s.basic = s.strong = s.mighty = 0;
+      delete s.rightKnights;
+    }
+  }
   function defense(g) {
-    const rows = g.players.map(p => ({ id: p.id, strength: g.stats[p.id].basic + 2 * g.stats[p.id].strong + 3 * g.stats[p.id].mighty, vulnerable: g.stats[p.id].cities > g.stats[p.id].metropolises }));
+    const rows = g.players.map(p => ({ id: p.id, strength: knightStrength(g.stats[p.id]), vulnerable: g.stats[p.id].cities > g.stats[p.id].metropolises }));
     const attack = g.players.reduce((n, p) => n + g.stats[p.id].cities, 0);
     const strength = rows.reduce((n, p) => n + p.strength, 0);
     const safe = strength >= attack;
@@ -115,6 +157,11 @@
     for (const [key, initial] of Object.entries(CATAN)) {
       if (typeof initial === 'boolean') { if (typeof s[key] !== 'boolean') throw Error('Bonificación de Catán inválida.'); }
       else s[key] = integer(s[key], key === 'custom' ? -999999 : 0, ({ settlements: 9, cities: 4, metropolises: 3, basic: 2, strong: 2, mighty: 2 })[key] || 999999);
+    }
+    if (s.rightKnights !== undefined) {
+      const right = knightTypes.filter(k => s[k] === 1 && Array.isArray(s.rightKnights) && s.rightKnights.includes(k));
+      if (right.length) s.rightKnights = right;
+      else delete s.rightKnights;
     }
     if (s.metropolises > s.cities) throw Error('Las metrópolis deben estar incluidas en las ciudades.');
     if (s.settlements + s.cities > 9) throw Error('El conjunto de piezas permite hasta 9 construcciones. Usa un ajuste para escenarios con piezas adicionales.');
@@ -184,7 +231,7 @@
     if (![g.createdAt, g.updatedAt].every(d => typeof d === 'string' && Number.isFinite(Date.parse(d)))) throw Error('Fecha de partida inválida.');
     return g;
   }
-  const api = { MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
+  const api = { MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ScoreEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -61,6 +61,15 @@ Los valores de cartas, fichas y cierres se acuerdan en la mesa. Los puntajes se 
 
 Catán admite 3–6 participantes (5–6 con ampliación), 7 Wonders 3–7, UNO 2–10 y los marcadores genéricos 2–12. El modo 7 Wonders corresponde al juego clásico; no incluye Duel ni Architects. Los efectos especiales de expansiones no interpretados se anotan como ajustes.
 
+## Catán · Modo Banco
+
+Las partidas nuevas y las guardadas abren en **Banco** al iniciar la aplicación. Las filas mantienen el orden de la mesa. Cada toque se guarda automáticamente y se puede deshacer. Cambia a **Mesa** para ver la clasificación por puntos.
+
+- **+ Poblado** añade un poblado. **↑ Ciudad** sustituye un poblado por una ciudad y suma un punto neto. Para registrar una ciudad inicial directamente, toca el nombre y ajusta la ficha.
+- **Nombre del jugador** abre la ficha completa para editar metrópolis, cartas, logros, ajustes y cantidades. Los totales de las dos vistas incluyen las cartas de victoria.
+- Con **Ciudades y Caballeros**, toca un escudo para activarlo o desactivarlo. El número indica su fuerza. La barra superior compara la fuerza total con el número de ciudades y anticipa el resultado del ataque.
+- **Resolver ataque** pide confirmación antes de aplicar el resultado y desactivar los caballeros. Deshacer revierte el ataque completo.
+
 ## Partidas y copias
 
 - Las partidas y borradores se guardan en el navegador de cada dispositivo. No hay sincronización automática.
