@@ -188,9 +188,8 @@ test('Metas para Navegantes en solitario y con Ciudades y Caballeros',()=>{
   }
   assert.equal(E.suggestedGoal({seafarers:true,seaMap:'custom'}),null);
 });
-test('Barcos, puntos y primer poblado en seis jugadores',()=>{
+test('Navegantes, puntos y primer poblado en seis jugadores',()=>{
   const g=make('catan',6,{seafarers:true,citiesKnights:true,standardStart:true,seaMap:'shores'});
-  for(let i=0;i<15;i++) E.seaMove(g,'p5','ship');
   assert.throws(()=>E.seaMove(g,'p5','ship'));
   assert.equal(E.total(g,'p5'),3);
   E.seaMove(g,'p5','landing');
@@ -200,11 +199,14 @@ test('Barcos, puntos y primer poblado en seis jugadores',()=>{
   E.seaMove(g,'p5','point');assert.equal(E.total(g,'p5'),8);
   assert.equal(E.total(g,'p0'),3);
   const copy=E.validateGame(JSON.parse(JSON.stringify(g)));
-  assert.equal(copy.stats.p5.ships,15);
+  assert.equal(copy.stats.p5.ships,undefined);
   assert.equal(E.total(copy,'p5'),8);
   for (const seaMap of ['fog','custom']) {
     copy.config.seaMap=seaMap;
-    assert.throws(()=>E.seaMove(copy,'p5','landing'));
+    const before=E.total(copy,'p5');
+    E.seaMove(copy,'p5','landing');
+    assert.equal(E.total(copy,'p5'),before+1);
+    assert.equal(copy.stats.p5.scenario,3);
   }
   copy.config.seafarers=false;
   assert.throws(()=>E.seaMove(copy,'p5','point'));
@@ -242,4 +244,47 @@ test('Partida anterior conserva valores y permite anotar caballeros inactivos',(
   copy.finished=true;
   assert.throws(()=>E.moveKnight(copy,'p4',0));
   assert.throws(()=>E.seaMove(copy,'p4','point'));
+});
+
+test('Gran ruta comercial transfiere exactamente 2 PV y permite dejarlos sin titular',()=>{
+  const g=make('catan',6,{seafarers:true,standardStart:true});
+  E.seaMove(g,'p5','route');
+  assert.equal(E.total(g,'p5'),4);
+  E.seaMove(g,'p1','point');
+  E.seaMove(g,'p1','route');
+  assert.equal(E.total(g,'p1'),5);
+  assert.equal(E.total(g,'p5'),2);
+  assert.deepEqual(g.players.filter(p=>g.stats[p.id].longestRoad).map(p=>p.id),['p1']);
+  E.seaMove(g,'p1','route');
+  assert.equal(E.total(g,'p1'),3);
+  assert.equal(g.players.some(p=>g.stats[p.id].longestRoad),false);
+  assert.throws(()=>E.seaMove(g,'missing','route'));
+  g.finished=true;
+  assert.throws(()=>E.seaMove(g,'p0','route'));
+  assert.throws(()=>E.seaMove(make('catan'),'p0','route'));
+});
+test('Una partida anterior mantiene sus puntos y el titular de la ruta al retirar el contador',()=>{
+  const old=make('catan',5,{seafarers:true,citiesKnights:true});
+  Object.assign(old.stats.p4,{ships:9,scenario:5,settlements:1,cities:2,longestRoad:true});
+  const g=E.validateGame(JSON.parse(JSON.stringify(old)));
+  assert.equal(E.total(g,'p4'),12);
+  assert.equal(g.stats.p4.longestRoad,true);
+  assert.equal(g.stats.p4.scenario,5);
+  E.seaMove(g,'p4','point');
+  assert.equal(E.total(g,'p4'),13);
+  E.seaMove(g,'p0','route');
+  assert.equal(E.total(g,'p4'),11);
+  assert.equal(E.total(g,'p0'),2);
+});
+test('Nueva isla aplica la bonificación una sola vez y exige una pieza disponible',()=>{
+  for (const seaMap of ['shores','islands','desert','fog','custom',undefined]) {
+    const g=make('catan',4,{seafarers:true,seaMap});
+    const bonus=['shores','islands','desert'].includes(seaMap)?2:0;
+    E.seaMove(g,'p0','landing');
+    assert.equal(E.total(g,'p0'),1+bonus);
+    assert.equal(g.stats.p0.settlements,1);
+    g.stats.p0.settlements=5;
+    assert.throws(()=>E.seaMove(g,'p0','landing'));
+    assert.equal(g.stats.p0.scenario,bonus);
+  }
 });

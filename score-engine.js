@@ -96,13 +96,18 @@
     }
     return s;
   }
+  function islandBonus(config) {
+    return ['shores','desert','islands'].includes(config.seaMap) ? 2 : 0;
+  }
   function seaMove(g,id,action) {
     if (g.mode !== 'catan' || !g.config.seafarers || g.finished || !g.players.some(p=>p.id===id)) throw Error('Navegantes no está disponible.');
     const s = g.stats[id];
-    if (action === 'ship') s.ships = integer((s.ships || 0)+1,0,15);
-    else if (action === 'point') s.scenario = integer(s.scenario+1,0);
-    else if (action === 'landing' && ['shores','desert','islands'].includes(g.config.seaMap)) {
-      const bonus = integer(s.scenario+2,0);
+    if (action === 'point') s.scenario = integer(s.scenario+1,0);
+    else if (action === 'route') {
+      const award = !s.longestRoad;
+      for (const p of g.players) g.stats[p.id].longestRoad = award && p.id === id;
+    } else if (action === 'landing') {
+      const bonus = integer(s.scenario+islandBonus(g.config),0);
       bankMove(g,id,'settlements');
       s.scenario = bonus;
     } else throw Error('Movimiento de Navegantes no disponible.');
@@ -218,7 +223,6 @@
       if (right.length) s.rightKnights = right;
       else delete s.rightKnights;
     }
-    if (s.ships !== undefined) s.ships = integer(s.ships,0,15);
     if (s.inactive !== undefined) {
       if (!Array.isArray(s.inactive) || s.inactive.length>6) throw Error('Caballeros inactivos inválidos.');
       s.inactive = knightStates(s).flatMap((v,i)=>v===1?[i]:[]);
@@ -294,7 +298,7 @@
     if (![g.createdAt, g.updatedAt].every(d => typeof d === 'string' && Number.isFinite(Date.parse(d)))) throw Error('Fecha de partida inválida.');
     return g;
   }
-  const api = { MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, knightStates, setKnights, moveKnight, suggestedGoal, seaMove, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
+  const api = { MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, knightStates, setKnights, moveKnight, suggestedGoal, islandBonus, seaMove, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ScoreEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

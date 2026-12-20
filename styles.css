@@ -117,7 +117,11 @@ dialog{width:min(620px,calc(100% - 32px));max-height:90dvh;border:1px solid var(
 .bank-pair button[data-state="1"]{border-color:#d7a13b;background:#ffe9b4;color:#6b4200}
 .bank-pair button[data-state="1"]:after{content:"•";position:absolute;right:4px;top:0}
 .sea-controls{margin-top:6px}
-.sea-controls button{min-width:0;font-size:.8rem;font-weight:600;color:var(--brand);min-height:44px;padding:2px}
+.sea-controls button{min-width:0;font-size:.8rem;font-weight:600;color:var(--brand);min-height:44px;padding:3px;line-height:1.16;text-wrap:balance}
+.sea-controls button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.sea-controls button b{white-space:nowrap}
+.bank-grid[data-controls=sea] .bank-player>small{font-size:.72rem;color:var(--muted);font-weight:500}
+.ck-filter button[data-filter=sea]{flex:1.2}
 .ck-tools{margin:5px 0}
 .ck-tools button{flex:1;min-height:44px;padding:6px 4px;font-size:.84rem}
 .ck-map{font-size:.8rem;text-align:center;color:var(--muted);margin-bottom:5px}
@@ -158,7 +162,7 @@ dialog{width:min(620px,calc(100% - 32px));max-height:90dvh;border:1px solid var(
  .ck-ranking,.bank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .ck-filter{display:flex;gap:3px;margin-top:3px}
-.ck-filter button{flex:1;min-height:44px;border:1px solid var(--line);padding:4px 6px;border-radius:10px;background:var(--surface);font-size:.82rem;font-weight:650}
+.ck-filter button{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);padding:4px 6px;border-radius:10px;background:var(--surface);font-size:.82rem;font-weight:650}
 .ck-filter button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink)}
 .bank-grid[data-controls=build] :is(.bank-knights,.bank-count,.sea-controls),
 .bank-grid[data-controls=knights] :is(.bank-build,.sea-controls),
@@ -183,4 +187,10 @@ dialog{width:min(620px,calc(100% - 32px));max-height:90dvh;border:1px solid var(
  .bank-open .bank-summary .bank-meter{margin:2px 0 4px}
  .bank-open .bank-summary .bank-hint{font-size:.74rem}
  .bank-open .ck-map{margin-bottom:1px}
+}
+
+@media(max-width:360px){
+ .ck-filter button{flex:auto;font-size:.74rem;padding-inline:2px}
+ .ck-filter button[data-filter=sea]{flex:auto}
+ .sea-controls button,.bank-grid[data-controls=sea] .sea-controls button{font-size:.75rem}
 }

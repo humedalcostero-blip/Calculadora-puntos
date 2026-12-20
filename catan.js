@@ -107,12 +107,18 @@ function catanSetupFields(s,f) {
 }
 function catanStatus(g,s) {
   const c=g.config;
-  return [s.longestRoad?'Gran ruta':'',c.citiesKnights&&s.merchant?'Mercader':'',!c.citiesKnights&&s.largestArmy?'Ejército':'',c.harbor&&s.harborCaptain?'Puerto':'',c.citiesKnights&&s.metropolises?'Metrópolis × '+s.metropolises:'',c.citiesKnights&&s.defender?'Defensor +'+s.defender:''].filter(Boolean).join(' · ');
+  return [s.longestRoad?(c.seafarers?'Gran ruta comercial +2':'Gran ruta +2'):'',c.citiesKnights&&s.merchant?'Mercader':'',!c.citiesKnights&&s.largestArmy?'Ejército':'',c.harbor&&s.harborCaptain?'Puerto':'',c.citiesKnights&&s.metropolises?'Metrópolis × '+s.metropolises:'',c.citiesKnights&&s.defender?'Defensor +'+s.defender:''].filter(Boolean).join(' · ');
 }
 function seaButtons(g,p) {
   const s=g.stats[p.id];
-  const act=(key,label,disabled=false)=>`<button type="button" data-action="sea-move" data-id="${p.id}" data-key="${key}" aria-label="${esc(p.name)}, ${label}" ${disabled?'disabled':''}>${label}</button>`;
-  return `<div class="sea-controls">${act('ship','+ Barco · '+(s.ships||0),s.ships>=15)}${act('point','+ PV · '+s.scenario)}${['shores','desert','islands'].includes(g.config.seaMap)?act('landing',g.config.seaMap==='desert'?'Zona +3':'Isla +3',s.settlements>=5):''}</div>`;
+  const points=1+E.islandBonus(g.config);
+  const attr=key=>`type="button" data-action="sea-move" data-id="${p.id}" data-key="${key}"`;
+  const name=esc(p.name);
+  return `<div class="sea-controls">
+    <button ${attr('landing')} aria-label="${name}, nueva isla, +${points} PV con poblado" ${s.settlements>=5?'disabled':''}>Nueva isla <b>+${points} PV</b></button>
+    <button ${attr('route')} aria-pressed="${s.longestRoad}" aria-label="${name}, gran ruta comercial, 2 PV">Gran ruta comercial${s.longestRoad?' ✓':''}</button>
+    <button ${attr('point')} aria-label="${name}, puntos especiales, sumar 1 a ${s.scenario}">Puntos especiales <b>+1</b></button>
+  </div>`;
 }
 function knightButtons(p,s) {
   const states=E.knightStates(s);
@@ -168,7 +174,7 @@ function tableHTML(g) {
       return `<button type="button" class="ck-line" style="--piece:${piece(p)}" data-action="edit-player" data-id="${p.id}">
         <span class="ck-place">${rows.findIndex(q=>q.total===p.total)+1}</span>
         <span><strong>${esc(p.name)}</strong><small>${s.settlements} pobl. · ${s.cities} ciud.${c.citiesKnights?' · Fuerza '+E.knightStrength(s):''}</small>
-        ${c.seafarers?`<small>${s.ships||0} barcos · ${s.scenario} PV de escenario</small>`:''}
+        ${c.seafarers?`<small>Puntos especiales · ${s.scenario}</small>`:''}
         ${extra?`<small class="ck-logros">${extra}</small>`:''}</span>
         <span class="ck-pv">${fmt(p.total)}<small>${p.total>=c.target?'Meta':'Faltan '+fmt(c.target-p.total)}</small></span>
       </button>`;
@@ -200,9 +206,19 @@ function catanAction(action,el) {
     window.scrollTo({top:0});
     $('.ck-filter [aria-pressed=true]').focus({preventScroll:true});
   } else if (action==='sea-move') {
-    const move=()=>commit(n=>E.seaMove(n,id,key),p.name+' · '+({landing:'Poblado + 2 PV de escenario',ship:'Barco registrado',point:'+1 PV de escenario'})[key]);
-    if (key==='landing') confirmAction('Primera construcción',`¿Es el primer poblado de ${esc(p.name)} en esta isla o zona con bonificación? Se sumarán 3 PV en total. No lo anotes de nuevo.`,'Anotar +3 PV',move);
-    else move();
+    const bonus=E.islandBonus(g.config);
+    const message={
+      point:`Puntos especiales · ${s.scenario+1}`,
+      route:s.longestRoad?'Gran ruta retirada · −2 PV':'Gran ruta comercial · +2 PV',
+      landing:`Nueva isla · +${1+bonus} PV`
+    }[key];
+    const move=()=>commit(n=>E.seaMove(n,id,key),p.name+' · '+message);
+    if (key==='landing') {
+      const detail=bonus
+        ? 'Incluye el poblado y 2 puntos especiales. Confirma que corresponde la bonificación.'
+        : 'Se anotará solo el poblado. Añade cualquier bonificación con «Puntos especiales».';
+      confirmAction('Nueva isla',`¿Registrar el primer poblado de ${esc(p.name)} en esta isla o zona? ${detail}`,`Anotar +${1+bonus} PV`,move);
+    } else move();
   } else if (action==='ck-promotions') promotions(g);
   else if (action==='ck-promote' || action==='ck-knight') {
     const i=Number(slot),v=E.knightStates(s)[i],up=action==='ck-promote';
@@ -225,7 +241,7 @@ function bankMode(g) {
 function bankFilterBar(g) {
   const options=[['all','Todo'],['build','Construir']];
   if(g.config.citiesKnights)options.push(['knights','Caballeros']);
-  if(g.config.seafarers)options.push(['sea','Barcos']);
+  if(g.config.seafarers)options.push(['sea','Navegantes']);
   if(options.length===2)return '';
   return `<div class="ck-filter" role="group" aria-label="Controles del banco">${options.map(([key,label])=>
     `<button type="button" data-action="ck-filter" data-filter="${key}" aria-pressed="${bankMode(g)===key}">${label}</button>`).join('')}</div>`;
