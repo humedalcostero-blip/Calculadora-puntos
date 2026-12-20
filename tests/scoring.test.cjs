@@ -393,3 +393,29 @@ test('Nuevo mundo y Capitán del puerto ajustan las metas sin modificar escenari
   E.seaMove(g,'p1','landing');assert.equal(E.total(g,'p1'),2);
   assert.equal(g.stats.p1.scenario,1);
 });
+
+test('En Banco se conserva el escudo elegido al ascender, con su estado y tras recargar',()=>{
+  for (const from of [0,1,2,3]) for(const state of [1,2]) for (const side of [0,1]) {
+    const g=make('catan',6,{citiesKnights:true,standardStart:true});
+    const dest=2*(Math.floor(from/2)+1)+side;
+    const slots=[0,0,0,0,0,0];
+    slots[from]=state;
+    E.setKnights(g.stats.p5,slots);
+    E.moveKnight(g,'p5',from,true,String(dest));
+    slots[from]=0;
+    slots[dest]=state;
+    const loaded=E.validateGame(JSON.parse(JSON.stringify(g)));
+    assert.deepEqual(E.knightStates(loaded.stats.p5),slots);
+  }
+});
+test('Un destino ocupado o de otro rango deja las dos fichas intactas',()=>{
+  const g=make('catan',6,{citiesKnights:true});
+  const slots=[2,0,0,1,0,0];
+  E.setKnights(g.stats.p0,slots);
+  for(const dest of [1,3,4,5,6,-1]){
+    assert.throws(()=>E.moveKnight(g,'p0',0,true,dest));
+    assert.deepEqual(E.knightStates(g.stats.p0),slots);
+  }
+  E.moveKnight(g,'p0',0,true);
+  assert.deepEqual(E.knightStates(g.stats.p0),[0,0,2,1,0,0]);
+});

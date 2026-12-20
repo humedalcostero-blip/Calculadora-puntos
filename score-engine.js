@@ -209,13 +209,15 @@
     });
     if (!s.rightKnights.length) delete s.rightKnights;
   }
-  function moveKnight(g,id,index,promote=false) {
+  function moveKnight(g,id,index,promote=false,destination) {
     if (g.mode!=='catan' || !g.config.citiesKnights || g.finished || !g.players.some(p=>p.id===id)) throw Error('Caballero no disponible.');
     const s=g.stats[id], states=knightStates(s), i=integer(index,0,5);
     if (promote) {
       const first = 2*Math.floor(i/2)+2;
-      const dest = [first,first+1].find(j=>states[j]===0);
-      if (!states[i] || dest===undefined) throw Error('No hay ficha disponible en el siguiente rango.');
+      const dest = destination===undefined
+        ? [first,first+1].find(j=>states[j]===0)
+        : integer(destination,0,5);
+      if (!states[i] || ![first,first+1].includes(dest) || states[dest]!==0) throw Error('No hay ficha disponible en el siguiente rango.');
       states[dest]=states[i];
       states[i]=0;
     } else {

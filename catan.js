@@ -132,7 +132,9 @@ function knightButtons(p,s) {
   }).join('')}</div>`).join('')}</div>
   <div class="bank-count"><span>${states.filter(v=>v===2).length} de ${states.filter(Boolean).length} activos</span><span>Fuerza <b>${E.knightStrength(s)}</b></span></div>`;
 }
-function promotions(g,only,rank) {
+function promotions(g,only,destination) {
+  const rank=destination===undefined?null:1+Math.floor(destination/2);
+  const target=rank?' data-destination="'+destination+'"':'';
   const choices=[];
   for (const p of g.players) {
     if (only && p.id!==only) continue;
@@ -140,7 +142,7 @@ function promotions(g,only,rank) {
     for (let i=0;i<4;i++) {
       const from=Math.floor(i/2)+1;
       if (!slots[i] || (rank && rank!==from+1) || !slots.slice(from*2,from*2+2).includes(0)) continue;
-      choices.push(button('ck-promote',`${esc(p.name)} · ${from} → ${from+1} · ${slots[i]===2?'Activo':'Inactivo'} · ficha ${i%2+1}${from===2?' · Confirmo Política 3+':''}`,'secondary wide',`data-id="${p.id}" data-slot="${i}"`));
+      choices.push(button('ck-promote',`${esc(p.name)} · ${from} → ${from+1} · ${slots[i]===2?'Activo':'Inactivo'} · ficha ${i%2+1}${from===2?' · Confirmo Política 3+':''}`,'secondary wide',`data-id="${p.id}" data-slot="${i}"${target}`));
     }
   }
   openDialog('Ascender caballero',`<p class="hint">Se conserva su estado. Solo un ascenso por caballero y turno. Para pasar de 2 a 3 necesitas Política de nivel 3 o superior.</p><div class="stack">${choices.join('')||'<p>No hay un caballero disponible para este ascenso. Contrata uno de nivel 1 o revisa las fichas libres.</p>'}</div>`);
@@ -206,7 +208,7 @@ function catanAction(action,el) {
   if (action==='ck-filter') {
     bankFilters.set(g.id,el.dataset.filter);
     render();
-    window.scrollTo({top:0});
+    window.scrollTo({top:0,behavior:'instant'});
     $('.ck-filter [aria-pressed=true]').focus({preventScroll:true});
   } else if (action==='ck-award') awardAction(g,p,key);
   else if (action==='ck-take') {
@@ -229,8 +231,8 @@ function catanAction(action,el) {
   } else if (action==='ck-promotions') promotions(g);
   else if (action==='ck-promote' || action==='ck-knight') {
     const i=Number(slot),v=E.knightStates(s)[i],up=action==='ck-promote';
-    if (!up && !v && i>=2) return promotions(g,id,1+Math.floor(i/2));
-    commit(n=>E.moveKnight(n,id,i,up),p.name+' · '+(up?'Ascenso':!v?'Caballero contratado':v===1?'Caballero activo':'Caballero inactivo'));
+    if (!up && !v && i>=2) return promotions(g,id,i);
+    commit(n=>E.moveKnight(n,id,i,up,el.dataset.destination),p.name+' · '+(up?'Ascenso':!v?'Caballero contratado':v===1?'Caballero activo':'Caballero inactivo'));
     if(up)closeDialog();
   } else if(action==='ck-back-step' && g.config.citiesKnights && g.barbarianSteps>=E.voyage) {
     commit(n=>{n.barbarianSteps=E.voyage-1;},'Se corrigió la posición del barco.');

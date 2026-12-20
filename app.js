@@ -73,7 +73,9 @@ const paths = {
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>', upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/>', trophy:'<path d="M8 3h8v8a4 4 0 0 1-8 0ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 3v5m-4 1h8"/>', edit:'<path d="m4 16 12-12 4 4L8 20H4Zm10-10 4 4"/>'
 };
 function icon(name, cls = '') { return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.dice}</svg>`; }
-function avatar(p) { return `<span class="avatar" style="--player-color:${COLORS[p.color]}">${esc(p.name.trim().split(/\s+/).slice(0,2).map(s => [...s][0] || '').join('').toUpperCase())}</span>`; }
+function avatar(p,mode) {
+  const catan=mode==='catan';
+  return `<span class="avatar${catan?' ck-avatar':''}" style="--player-color:${catan?piece(p):COLORS[p.color]}">${esc(p.name.trim().split(/\s+/).slice(0,2).map(s => [...s][0] || '').join('').toUpperCase())}</span>`; }
 const button = (action, text, cls = 'secondary', extra = '') => `<button type="button" class="btn ${cls}" data-action="${action}" ${extra}>${text}</button>`;
 function nav(mobile = false) {
   const items = [['home','home','Jugar'],['library','history','Mis partidas'],['help','help','Guía']];
@@ -171,7 +173,7 @@ function readSetup() {
   setup.saveTemplate = f.has('save-template');
 }
 function rankHTML(g, editable = true) {
-  return E.ranking(g).map(p => `<${editable && E.kind(g) === 'sheet' && !g.finished ? 'button' : 'div'} class="rank-row ${p.rank === 1 ? 'leader' : ''}" ${editable && E.kind(g) === 'sheet' && !g.finished ? `type="button" data-action="edit-player" data-id="${p.id}" aria-label="Editar puntos de ${esc(p.name)}"` : ''}><span class="rank">${p.rank === 1 ? icon('trophy') : p.rank}</span>${avatar(p)}<span class="rank-main"><strong>${esc(p.name)}</strong><small>${g.mode === 'seven' ? `${fmt(p.coins)} monedas · desempate` : E.kind(g) === 'sheet' && !g.finished ? 'Toca para anotar' : p.rank === 1 && E.ranking(g).filter(x=>x.rank===1).length>1 ? 'Empate en el primer lugar' : `Posición ${p.rank}`}</small></span><span class="points">${fmt(p.total)}<small>puntos</small></span>${E.kind(g)==='sheet' && !g.finished ? icon('arrow') : ''}</${editable && E.kind(g) === 'sheet' && !g.finished ? 'button' : 'div'}>`).join('');
+  return E.ranking(g).map(p => `<${editable && E.kind(g) === 'sheet' && !g.finished ? 'button' : 'div'} class="rank-row ${p.rank === 1 ? 'leader' : ''}" ${editable && E.kind(g) === 'sheet' && !g.finished ? `type="button" data-action="edit-player" data-id="${p.id}" aria-label="Editar puntos de ${esc(p.name)}"` : ''}><span class="rank">${p.rank === 1 ? icon('trophy') : p.rank}</span>${avatar(p,g.mode)}<span class="rank-main"><strong>${esc(p.name)}</strong><small>${g.mode === 'seven' ? `${fmt(p.coins)} monedas · desempate` : E.kind(g) === 'sheet' && !g.finished ? 'Toca para anotar' : p.rank === 1 && E.ranking(g).filter(x=>x.rank===1).length>1 ? 'Empate en el primer lugar' : `Posición ${p.rank}`}</small></span><span class="points">${fmt(p.total)}<small>puntos</small></span>${E.kind(g)==='sheet' && !g.finished ? icon('arrow') : ''}</${editable && E.kind(g) === 'sheet' && !g.finished ? 'button' : 'div'}>`).join('');
 }
 function atEnd(g) { const progress = E.cariocaProgress(g); return progress ? !progress.objective : E.reached(g) || (g.config.roundLimit > 0 && g.rounds.length >= g.config.roundLimit); }
 function bankView(g) {
@@ -187,14 +189,15 @@ function attackOutcome(g, d) {
 function bankDefense(g) {
   const d = E.defense(g), gap = d.attack - d.strength;
   const status = !d.attack && !d.strength ? 'Sin fuerza' : d.safe ? 'Resiste' : gap === 1 ? 'Falta 1' : `Faltan ${gap}`;
+  const single = d.affected.length===1 && g.players.find(p=>p.id===d.affected[0]);
   const outcome = d.affected.length > 1
     ? (d.safe ? `Empate · ${d.affected.length} roban carta de progreso` : `${d.affected.length} pierden una ciudad`)
-    : attackOutcome(g,d);
+    : single ? esc(single.name)+(d.safe?' gana 1 PV':' pierde 1 ciudad') : attackOutcome(g,d);
   return `<section class="bank-defense" aria-label="Defensa de Catán" aria-live="polite">
     <div class="bank-balance ${d.safe ? 'safe' : ''}">
       <div><span>Defensa <b>${d.strength}</b></span><span>Bárbaros <b>${d.attack}</b></span><strong>${status}</strong></div>
       <div class="bank-meter"><i style="width:${d.attack ? Math.min(100,100*d.strength/d.attack) : 0}%"></i></div>
-      <p>${(g.barbarianSteps||0)>=E.voyage?'Ataque · ':'Si atacan ahora · '}${outcome}</p>
+      <p>${(g.barbarianSteps||0)>=E.voyage?'Ataque · ':'Si atacan · '}${outcome}</p>
       ${bankView(g)?fleetControl(g):''}
     </div>
   </section>`;
@@ -500,7 +503,7 @@ function importGame() {
 }
 function gameMenu() {
   const g=game();
-  openDialog('Opciones de partida',`<div class="stack">${!g.finished?button('finish',`${icon('check')} Finalizar partida`,'wide'):''}${Object.values(g.draft).some(v=>v!=='')?button('clear-draft','Borrar puntos pendientes de la ronda','secondary wide'):''}${button('rename','Editar nombre y participantes','secondary wide')}${button('export',`${icon('download')} Descargar copia de la partida`,'secondary wide',`data-id="${g.id}"`)}${button('csv','Exportar resultado a Excel (CSV)','secondary wide')}${button('rematch','Nueva partida con esta mesa','secondary wide')}${button('nav','Guardar y volver al inicio','secondary wide','data-view="home"')}${button('rules','Ver ayuda del juego','ghost wide')}</div>`);
+  openDialog('Opciones de partida',`<div class="stack">${g.mode==='catan'&&g.config.seafarers?`<p class="hint">Navegantes · ${seaName(g.config,g.players.length)} · Meta de ${g.config.target} PV</p>`:''}${!g.finished?button('finish',`${icon('check')} Finalizar partida`,'wide'):''}${Object.values(g.draft).some(v=>v!=='')?button('clear-draft','Borrar puntos pendientes de la ronda','secondary wide'):''}${button('rename','Editar nombre y participantes','secondary wide')}${button('export',`${icon('download')} Descargar copia de la partida`,'secondary wide',`data-id="${g.id}"`)}${button('csv','Exportar resultado a Excel (CSV)','secondary wide')}${button('rematch','Nueva partida con esta mesa','secondary wide')}${button('nav','Guardar y volver al inicio','secondary wide','data-view="home"')}${button('rules','Ver ayuda del juego','ghost wide')}</div>`);
 }
 function renamePlayers() {
   const g=game();
