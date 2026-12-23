@@ -4,7 +4,7 @@ Calculadora en español para llevar los puntos de tus juegos desde el celular. I
 
 [Abrir A la mesa](https://humedalcostero-blip.github.io/Calculadora-puntos/)
 
-La web comparte las reglas y la interfaz de juego de Android 1.2.0. Las partidas se guardan en cada dispositivo y aplicación. Para llevar una partida del teléfono a la web o viceversa, exporta una copia JSON e impórtala en Mis partidas.
+La web comparte las reglas y la interfaz de juego de Android 1.3.0. Las partidas se guardan en cada dispositivo y aplicación. Para llevar una partida del teléfono a la web o viceversa, exporta una copia JSON e impórtala en Mis partidas.
 
 ## Subir a GitHub y activar la calculadora
 
@@ -49,7 +49,7 @@ La dirección suele tener la forma `https://TU-USUARIO.github.io/TU-REPOSITORIO/
     ├── carioca.test.cjs   Objetivos de Carioca
     ├── mobile.test.cjs    Uso en el celular y resultados
     ├── retire.test.cjs    Retiro de caballeros
-    └── traders.test.cjs   Mercaderes y Bárbaros
+    └── traders.test.cjs   Mercaderes y Bárbaros y controles de Carro
 ```
 
 Los archivos de la aplicación permanecen juntos para facilitar las subidas manuales. La documentación y las pruebas están en sus propias carpetas. No se incluyen configuraciones de Sites, credenciales, copias antiguas ni archivos temporales.
@@ -103,6 +103,14 @@ En Carro puedes ajustar el número de cartas de victoria del mazo en «Nombre y 
 Para retirar un caballero en Ciudades y Caballeros, ve a Banco → Caballeros → Retirar. Elige la ficha y el motivo. Si usaste Desertor, puedes indicar quién coloca el reemplazo.
 
 [Reglamentos y combinaciones de Mercaderes y Bárbaros](https://www.catan.com/traders-barbarians)
+
+### Banco de Carromatos · 1.3.0
+
+- **Peajes.** En Carro, pulsa Peaje en la fila de quien paga y toca a quien cobra. El importe inicial es un oro. Sube la cantidad si cruzaste varios tramos del mismo jugador. Deshacer revierte los dos saldos juntos.
+- **Bárbaros del camino.** Pulsa una de las tres figuras, elige el motivo y anota el destino. Usa los códigos T1 a T12 como referencias acordadas en tu mesa o escribe un nombre corto. No puede haber dos figuras en el mismo tramo. Los atajos no representan un mapa oficial.
+- **Movimiento.** La fila muestra el oro, los puntos de movimiento (PM) y el dado mínimo para expulsar. Un guion indica que hace falta mejorar el carro. Mov. abre la tabla de costes. Usa el dado físico y registra el resultado al mover un bárbaro. Comprueba en el tablero el recorrido, la posición y el límite de un intento por bárbaro en tu turno.
+- **Sin Ciudades y Caballeros.** Suma la carta en Logros o al mover al bárbaro. Usa solo una de esas opciones por carta. Mayor ejército se asigna desde tres cartas y permanece con su titular en caso de empate. Para continuar una partida con un titular anterior, anota su cantidad real y corrige las demás fichas.
+- **Con Ciudades y Caballeros.** Elige el caballero activo que está junto al camino. Se desactiva al confirmar y el barco bárbaro conserva su posición.
 
 ### Metas sugeridas de Navegantes
 

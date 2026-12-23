@@ -115,6 +115,77 @@
       default: return {};
     }
   }
+  // Carromatos. Only record the three road pieces, never the C&K fleet.
+  const wagonInfo=s=>({mp:[4,5,6,7,7][s.wagon],minDie:[null,6,5,4,3][s.wagon],income:s.wagon+1});
+  const countsKnights=c=>c.tradeMap==='cargo'&&!c.citiesKnights;
+  const roadPositions=g=>g.roadBarbarians??['','',''];
+  function checkCargo(g) {
+    if(g.mode!=='catan'||g.config.tradeMap!=='cargo'||g.finished)throw Error('Carromatos no está disponible.');
+  }
+  function payToll(g,payer,recipient,amount=1){
+    checkCargo(g);
+    const from=playing(g,payer),to=playing(g,recipient);
+    if(payer===recipient)throw Error('Elige a otro jugador para el peaje.');
+    const coins=integer(amount,1,999999);
+    if(from.gold<coins)throw Error('El jugador no tiene suficiente oro.');
+    const balance=integer(to.gold+coins,0,999999);
+    from.gold-=coins;
+    to.gold=balance;
+  }
+  function checkRoads(roads){
+    if(!Array.isArray(roads)||roads.length!==3||roads.some(v=>typeof v!=='string'||v.length>32||/[\x00-\x1f]/.test(v)))
+      throw Error('Revisa las tres ubicaciones de los bárbaros.');
+    const names=roads.map(x=>x.trim().replace(/\s+/g,' ').toLowerCase()).filter(Boolean);
+    if(new Set(names).size!==names.length)throw Error('Ya hay un bárbaro en ese tramo.');
+  }
+  // A previous manual title is preserved until the owner enters the real count.
+  function oldArmy(g){
+    return countsKnights(g.config)&&g.players.find(p=>g.stats[p.id].largestArmy&&g.stats[p.id].playedKnights===undefined);
+  }
+  function resolveArmy(g){
+    if(!countsKnights(g.config))return;
+    const rows=g.players.map(p=>g.stats[p.id]);
+    if(oldArmy(g)){
+      if(rows.some(s=>s.playedKnights>0))throw Error('Primero anota las cartas del titular de Mayor ejército en su ficha.');
+      return;
+    }
+    const max=Math.max(...rows.map(s=>s.playedKnights||0));
+    const leaders=rows.filter(s=>max>=3&&s.playedKnights===max);
+    const owner=leaders.length===1?leaders[0]:leaders.find(s=>s.largestArmy);
+    for(const row of rows)row.largestArmy=row===owner;
+  }
+  function playKnightCard(g,id){
+    checkCargo(g);
+    const row=playing(g,id);
+    if(!countsKnights(g.config))throw Error('Usa los caballeros del tablero.');
+    if(oldArmy(g))throw Error('Anota primero las cartas jugadas del titular de Mayor ejército.');
+    row.playedKnights=integer((row.playedKnights??0)+1,1,999999);
+    resolveArmy(g);
+  }
+  function placeRoadBarbarian(g,slot,destination,{reason='place',id,knight,die}={}){
+    checkCargo(g);
+    const roads=roadPositions(g).slice();
+    slot=integer(slot,0,2);
+    if(typeof destination!=='string'||!['place','seven','card','knight','wagon'].includes(reason))throw Error('Movimiento inválido.');
+    const label=destination.trim().replace(/\s+/g,' ');
+    if(!label&&reason!=='place')throw Error('Indica un tramo de destino.');
+    if(reason!=='place'&&label.toLowerCase()===roads[slot].toLowerCase())throw Error('Elige un tramo diferente.');
+    roads[slot]=label;
+    checkRoads(roads);
+    if(reason==='wagon'){
+      const info=wagonInfo(playing(g,id));
+      if(!info.minDie||integer(die,1,6)<info.minDie)throw Error('El carromato no expulsa al bárbaro con esa tirada.');
+    }
+    if(reason==='knight'){
+      if(!g.config.citiesKnights)throw Error('Necesitas Ciudades y Caballeros.');
+      const s=playing(g,id),states=knightStates(s);
+      knight=integer(knight,0,5);
+      if(states[knight]!==2)throw Error('Selecciona un caballero activo.');
+      states[knight]=1;setKnights(s,states);
+    }
+    if(reason==='card')playKnightCard(g,id);
+    g.roadBarbarians=roads;
+  }
   function validateTrade(g) {
     const c=g.config, k=c.tradeMap;
     if(k===undefined || k==='')return;
@@ -123,6 +194,13 @@
     const rows=g.players.map(p=>g.stats[p.id]);
     if(k==='fishing' && (![1,-1].includes(c.bootDelta??1) || (c.bootDelta===-1 && c.target<2) ||
       rows.some(s=>typeof s.boot!=='boolean') || rows.filter(s=>s.boot).length>1)) throw Error('Revisa la bota vieja y la meta de victoria.');
+    if(k==='cargo'){
+      checkRoads(roadPositions(g));
+      if(countsKnights(c)) {
+        for(const s of rows)if(s.playedKnights!==undefined)s.playedKnights=integer(s.playedKnights,0);
+        resolveArmy(g);
+      }else if(rows.some(s=>s.largestArmy||s.playedKnights))throw Error('No hay Mayor ejército con Ciudades y Caballeros.');
+    }
     if(k==='cargo' && rows.some(s=>s.longestRoad))throw Error('No se usa la Gran ruta en este escenario.');
     if(k==='invasion' && (g.barbarianSteps || rows.some(s=>s.largestArmy || s.defender)))throw Error('En este escenario no hay barco bárbaro, Defensor ni Mayor ejército.');
     if(k==='cargo' && c.cargoCards!==undefined)c.cargoCards=integer(c.cargoCards,0,15);
@@ -214,6 +292,8 @@
   function claim(g,id,key) {
     const s=playing(g,id), c=g.config;
     const enabled={longestRoad:c.tradeMap!=='cargo',largestArmy:!c.citiesKnights && c.tradeMap!=='invasion',merchant:c.citiesKnights,harborCaptain:c.harbor};
+    if(key==='largestArmy'&&countsKnights(c)&&g.players.some(p=>g.stats[p.id].playedKnights!==undefined))
+      throw Error('Mayor ejército se asigna según las cartas jugadas.');
     if (!Object.hasOwn(enabled,key) || !enabled[key]) throw Error('Logro no disponible.');
     const give=!s[key];
     for (const p of g.players) g.stats[p.id][key]=give && p.id===id;
@@ -523,7 +603,7 @@
     if(!Number.isSafeInteger(g.playMs)||g.playMs<0)g.playMs=0;
     return g;
   }
-  const api = { tradeMaps, tradeMove, validateTrade, startCity, hasFleet, goalFor, wealth, tradeConflict, scoringCount, MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, knightStates, setKnights, moveKnight, retireKnight, suggestedGoal, islandBonus, progressNames, metroNames, voyage, cardLimit, cardCount, claim, addCard, namedOwner, metropolis, advanceBarbarians, visibleTotal, checkChange, seaMove, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
+  const api = { wagonInfo, countsKnights, roadPositions, placeRoadBarbarian, payToll, playKnightCard, oldArmy, resolveArmy, tradeMaps, tradeMove, validateTrade, startCity, hasFleet, goalFor, wealth, tradeConflict, scoringCount, MODES, CATAN, SEVEN, clone, integer, science, catanParts, sevenParts, defense, knightStrength, knightActive, knightStates, setKnights, moveKnight, retireKnight, suggestedGoal, islandBonus, progressNames, metroNames, voyage, cardLimit, cardCount, claim, addCard, namedOwner, metropolis, advanceBarbarians, visibleTotal, checkChange, seaMove, bankMove, resolveCatanAttack, parts, total, ranking, reached, kind, defaultConfig, newGame, validateGame, validateCatan, cariocaPreset, hasCariocaPlan, cariocaProgress, roundLabel, appendRound };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ScoreEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

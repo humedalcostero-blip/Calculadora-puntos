@@ -229,6 +229,9 @@ function catanAction(action,el) {
   }
   if (!bankView(g))return;
   const p=g.players.find(p=>p.id===id),s=g.stats[id];
+  if(action==='ck-road')return roadDialog(g,Number(slot));
+  if(action==='ck-road-info')return roadHelp(g);
+  if(action==='ck-trade'&&key==='toll')return tollDialog(g,p);
   if(action==='ck-trade')return commit(n=>E.tradeMove(n,id,key),p.name+' · '+tradeNotice(g,s,key));
   if (action==='ck-retire')return chooseRetirement(g);
   if (action==='ck-retire-slot')return confirmRetirement(g,p,Number(slot));
@@ -300,13 +303,23 @@ function awardButtons(g,p) {
   }).join('');
   return `<div class="ck-awards">
     ${c.citiesKnights?progress+tile('merchant','Mercader',1)+act('metro','Metrópolis',s.metropolises?2*s.metropolises+' PV':'+2 PV',s.metropolises>0)
-      :c.tradeMap==='invasion'?'':act('vpCards','Carta oculta','+1 PV',false,full)+tile('largestArmy','Ejército',2)}
+      :c.tradeMap==='invasion'?'':act('vpCards','Carta oculta','+1 PV',false,full)+(E.countsKnights(c)
+        ?act('playedKnights','+ Caballero',(s.playedKnights??(s.largestArmy?'?':0))+(s.playedKnights===1?' jugado':' jugados')+(s.largestArmy?' · +2 PV':''),s.largestArmy)
+        :tile('largestArmy','Ejército',2))}
     ${!c.seafarers&&c.tradeMap!=='cargo'?tile('longestRoad','Gran ruta',2):''}
     ${c.harbor?tile('harborCaptain','Capitán',2):''}
   </div>`;
 }
 function awardAction(g,p,key) {
   const id=p.id,s=g.stats[id];
+  if(key==='playedKnights'){
+    const old=E.oldArmy(g);
+    if(old)return legacyArmyDialog(old);
+    const before=g.players.find(x=>g.stats[x.id].largestArmy);
+    const next=E.clone(g);E.playKnightCard(next,id);
+    const took=next.stats[id].largestArmy&&before?.id!==id;
+    return commit(n=>E.playKnightCard(n,id),p.name+' · Caballero '+next.stats[id].playedKnights+(took?' · Mayor ejército +2 PV':''));
+  }
   if (key==='metro') {
     const unknown=g.players.find(x=>g.stats[x.id].metropolises && !g.stats[x.id].metro);
     if (unknown) return toast('Identifica las metrópolis de '+unknown.name+' en su ficha antes de asignar otra.');
@@ -475,7 +488,7 @@ function tradeSetup(c,n){
 function tradeSummary(g,s){
   const c=g.config;
   switch(c.tradeMap){
-    case 'cargo':return s.deliveries+(s.deliveries===1?' entrega · ':' entregas · ')+s.wagon+'/4 mejoras · '+s.gold+' oro';
+    case 'cargo':return wagonLine(s)+' · '+s.deliveries+(s.deliveries===1?' entrega':' entregas')+(s.playedKnights?' · '+s.playedKnights+' cab. jugados':'');
     case 'rivers':return s.gold+' oro · '+s.bridges+(s.bridges===1?' puente':' puentes')+({1:' · Rico +1','-2':' · Pobre −2'}[E.wealth(g,s)]||'');
     case 'fishing':return s.boot?'Bota vieja · Meta de '+(c.target+c.bootDelta)+' PV':'';
     case 'caravan':return s.linked?'Caravana +'+s.linked+' PV':'';
@@ -488,7 +501,9 @@ function tradeButtons(g,p){
   const b=(key,label,detail,disabled=false,held=false)=>`<button type="button" data-action="ck-trade" data-id="${p.id}" data-key="${key}" aria-label="${esc(p.name)}, ${label}, ${detail}" ${disabled?'disabled':''} ${held?'class="held"':''}><span>${label}</span><b>${detail}</b></button>`;
   const gold=()=>b('spend','−1 oro','Gastar',!s.gold)+b('earn','+1 oro','Cobrar');
   let html='';
-  if(k==='cargo')html=b('deliver','Entrega','+1 PV · +'+(s.wagon+1)+' oro')+b('upgrade','Mejora',s.wagon===4?'Máx. +1 PV':s.wagon+'/4',s.wagon===4)+gold();
+  if(k==='cargo')html=b('deliver','Entrega'+(s.deliveries?' · '+s.deliveries:''),'+1 PV · +'+E.wagonInfo(s).income+' oro')+
+    b('upgrade','Mejora',s.wagon===4?'+1 PV ✓':s.wagon+'/4',s.wagon===4)+
+    b('toll','Peaje','Pagar',!s.gold)+b('spend','−1','Oro',!s.gold)+b('earn','+1','Oro');
   if(k==='rivers')html=b('bridge','+ Puente',s.bridges+'/3 · +3 oro',s.bridges===3)+gold();
   if(k==='fishing'){
     const owner=g.players.find(x=>g.stats[x.id].boot);
@@ -499,14 +514,14 @@ function tradeButtons(g,p){
   if(k==='invasion')html=b('capture','+ Preso',s.prisoners+' / '+Math.floor(s.prisoners/(c.citiesKnights?3:2))+' PV')+
     b('town','Ocupar','Poblado',s.lostTowns>=s.settlements)+b('freeTown','Liberar','Pobl. '+s.lostTowns,!s.lostTowns)+
     b('city','Ocupar','Ciudad',s.lostCities>=s.cities-s.metropolises)+b('freeCity','Liberar','Ciud. '+s.lostCities,!s.lostCities);
-  return `<div class="trade-actions">${html}</div>`;
+  return `<div class="trade-actions ${k==='cargo'?'cargo-actions':''}">${html}</div>`;
 }
 function tradeFields(c){
   if(!c.tradeMap)return '';
   let fields='';
   const gold=()=>sheetField('gold','Oro','Saldo actual, incluidos cobros y gastos.');
   switch(c.tradeMap){
-    case 'cargo': fields=sheetField('deliveries','Entregas','1 PV por mercancía entregada.',0,game().players.length>4?54:36)+sheetField('wagon','Mejoras del carromato','Empieza en 0. La cuarta mejora da 1 PV.',0,4)+gold();break;
+    case 'cargo': fields=(E.countsKnights(c)?sheetField('playedKnights','Caballeros jugados','Desde 3 cartas, Mayor ejército da 2 PV. En empate lo conserva su titular.'):'')+sheetField('deliveries','Entregas','1 PV por mercancía entregada.',0,game().players.length>4?54:36)+sheetField('wagon','Mejoras del carromato','Empieza en 0. La cuarta mejora da 1 PV.',0,4)+gold();break;
     case 'rivers':fields=gold()+sheetField('bridges','Puentes','En Banco, cada puente añade 3 de oro.',0,3);break;
     case 'fishing':fields=sheetToggle('boot','Bota vieja','Al asignarla aquí se corrige el dueño. Meta con bota de '+(c.target+c.bootDelta)+' PV.');break;
     case 'caravan':fields=sheetField('linked','Edificios en caravana','Cada poblado o ciudad cuenta una sola vez.',0,9);break;
@@ -522,10 +537,142 @@ function tradeNotice(g,s,key){
 }
 function tradeShort(g,s){
   switch(g.config.tradeMap){
-    case 'cargo':return s.deliveries+(s.deliveries===1?' entrega · ':' entregas · ')+s.gold+' oro';
+    case 'cargo':return wagonLine(s);
     case 'rivers':return s.gold+' oro'+({1:' · Rico +1','-2':' · Pobre −2'}[E.wealth(g,s)]||'');
     case 'invasion':return s.lostTowns+s.lostCities?'Ocupados · −'+(s.lostTowns+s.lostCities*2)+' PV':'Sin ocupación';
     case 'caravan':return 'Caravana +'+s.linked;
     case 'fishing':return s.boot?'Bota vieja':'';
   }
+}
+
+// Quick controls for the road pieces are separate from the barbarian ship.
+function wagonLine(s){
+  const {mp,minDie}=E.wagonInfo(s);
+  return s.gold+' oro · '+mp+' PM · Dado '+(minDie?minDie+(minDie===6?'':'+'):'—');
+}
+function roadBar(g){
+  return `<section class="road-bar" aria-label="Bárbaros de los caminos">
+    ${E.roadPositions(g).map((pos,i)=>`<button type="button" data-action="ck-road" data-slot="${i}" aria-label="Bárbaro ${i+1}, ${esc(pos||'sin ubicar')}">
+      Bárbaro ${i+1}<small>${esc(pos||'Ubicar')}</small></button>`).join('')}
+    <button type="button" data-action="ck-road-info" aria-label="Ayuda de movimiento y expulsión">Mov.<small>Ayuda</small></button>
+  </section>`;
+}
+function roadHelp(g){
+  openDialog('Movimiento del carromato',`<div class="cargo-help">
+    <p>Los PM son puntos de movimiento. Puedes gastar un trigo una vez por turno para sumar 2 PM.</p>
+    <p><b>Tramo propio</b> · 1 PM<br><b>Tramo ajeno</b> · 1 PM y 1 de oro al dueño<br><b>Sin camino</b> · 2 PM<br><b>Con bárbaro</b> · suma 2 PM al coste del tramo.</p>
+    <p>${g.config.seafarers?'Los barcos funcionan como los caminos para el movimiento y los peajes. ':''}Al llegar al centro de un destino, detén el carro.</p>
+    <h3>Expulsión con el carro</h3>
+    <p>Desde un cruce vecino, tira el dado físico una vez por bárbaro en tu turno. Con éxito, muévelo a otro tramo libre de bárbaros. No robas cartas.</p>
+    <table><thead><tr><th>Mejoras</th><th>PM</th><th>Dado</th><th>Oro</th></tr></thead><tbody>
+    ${[0,1,2,3,4].map(wagon=>{const w=E.wagonInfo({wagon});return `<tr><td>${wagon}</td><td>${w.mp}</td><td>${!w.minDie?'—':w.minDie===6?'6':w.minDie+'–6'}</td><td>${w.income}</td></tr>`}).join('')}</tbody></table>
+    <p>La cuarta mejora suma 1 PV. El tablero físico determina las conexiones y el recorrido.</p></div>`);
+}
+function legacyArmyDialog(owner){
+  openDialog('Mayor ejército anterior',`<div class="field"><label for="prior-army">¿Cuántas cartas de caballero había jugado ${esc(owner.name)} antes de esta jugada?</label>
+    <input id="prior-army" type="number" name="prior" inputmode="numeric" required min="3" max="999999"></div>
+    <p class="hint">Se conservan sus 2 PV. Corrige las demás cantidades en las fichas. Después registra la nueva jugada.</p>`,
+    '<button class="btn" type="submit">Guardar recuento anterior</button>',f=>{
+      const count=E.integer(f.get('prior'),3,999999);
+      commit(n=>{n.stats[owner.id].playedKnights=count;E.resolveArmy(n)},owner.name+' · '+count+' cartas previas');
+      closeDialog();
+    });
+}
+function tollDialog(g,p){
+  const balance=g.stats[p.id].gold;
+  if(!balance)return toast('No queda oro para pagar.');
+  openDialog('Peaje de '+esc(p.name),`<div class="toll-picker">
+    <div class="toll-amount"><button type="button" aria-label="Restar un tramo" data-toll="-1">−</button>
+      <div><strong id="toll-num" aria-live="polite"></strong><small id="toll-left"></small></div>
+      <button type="button" aria-label="Sumar un tramo" data-toll="1">+</button></div>
+    <p>Toca a quien cobra para pagar</p>
+    <div class="toll-grid">${g.players.filter(x=>x.id!==p.id).map(x=>`<button type="button" style="--piece:${piece(x)}" data-pay="${x.id}">
+       <strong>${esc(x.name)}</strong><small>${g.stats[x.id].gold} oro</small></button>`).join('')}</div>
+    <p class="hint">Un oro por tramo ajeno. Puedes deshacer todo el pago desde Banco.</p></div>`);
+  let amount=1;
+  const update=()=>{
+    $('#toll-num').textContent=amount+(amount===1?' tramo · 1 oro':' tramos · '+amount+' oro');
+    $('#toll-left').textContent='Quedan '+(balance-amount)+' de oro';
+    $('[data-toll="-1"]').disabled=amount===1;
+    $('[data-toll="1"]').disabled=amount>=balance;
+  };
+  update();
+  $('.toll-picker').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.toll){amount+=Number(b.dataset.toll);update();return}
+    const receiver=g.players.find(x=>x.id===b.dataset.pay);
+    if(receiver){
+      try{
+        commit(n=>E.payToll(n,p.id,receiver.id,amount),p.name+' → '+receiver.name+' · Peaje de '+amount+' oro');
+        closeDialog();
+      }catch(err){$('#dialog-error').textContent=err.message}
+    }
+  };
+}
+function roadDialog(g,slot){
+  const roads=E.roadPositions(g),start=roads[slot];
+  const options=[{reason:'place',label:'Ubicar o corregir'},{reason:'seven',label:'Mover por un 7'}];
+  for(const p of g.players){
+    const s=g.stats[p.id],info=E.wagonInfo(s);
+    if(info.minDie)options.push({reason:'wagon',id:p.id,label:p.name+' · Carro · dado '+info.minDie+(info.minDie===6?'':'+')});
+    if(g.config.citiesKnights){
+      E.knightStates(s).forEach((state,i)=>{
+        if(state===2)options.push({reason:'knight',id:p.id,knight:i,label:p.name+' · Nivel '+(1+Math.floor(i/2))+' · '+(i%2?'derecha':'izquierda')});
+      });
+    }else if(!E.oldArmy(g))options.push({reason:'card',id:p.id,label:p.name+' · Sumar carta de caballero'});
+  }
+  const shortcuts=Array.from({length:12},(_,i)=>'T'+(i+1));
+  openDialog('Bárbaro '+(slot+1)+' del camino',`<div class="road-edit">
+    <p class="road-current">${start?'Ahora en <b>'+esc(start)+'</b>':'Sin ubicación registrada'}</p>
+    <label for="road-method">Motivo del movimiento</label>
+    <select name="reason" id="road-method">${options.map((o,i)=>`<option value="${i}">${esc(o.label)}</option>`).join('')}</select>
+    <p id="road-note" class="hint"></p>
+    <div id="road-dice" hidden>${[1,2,3,4,5,6].map(d=>`<button type="button" data-roll="${d}" aria-pressed="false">${d}</button>`).join('')}</div>
+    <label for="road-position">Tramo de destino</label>
+    <input name="position" id="road-position" maxlength="32" autocomplete="off" placeholder="Ej. Castillo norte o 5 y 9">
+    <div class="road-presets">${shortcuts.map(name=>`<button type="button" data-road="${name}" aria-pressed="false" ${roads.some(r=>r.toUpperCase()===name)?'disabled':''}>${name}</button>`).join('')}</div>
+    <p class="hint">Los códigos T1 a T12 son atajos para los tramos que defina tu mesa. También puedes escribir otro nombre.</p>
+    ${start?'<label class="ck-option"><input type="checkbox" name="clear" id="road-clear">Quitar ubicación anotada</label>':''}
+    </div>`,'<button type="submit" class="btn" id="road-save">Guardar ubicación</button>',f=>{
+      const action=options[Number(f.get('reason'))],dest=f.has('clear')?'':String(f.get('position')||'').trim();
+      if(!dest&&!f.has('clear'))throw Error('Selecciona o escribe un tramo.');
+      const name=g.players.find(p=>p.id===action.id)?.name;
+      const cause={place:'Ubicación',seven:'Tirada de 7',card:'Carta +1',knight:'Caballero desactivado',wagon:'Carro · Dado '+die}[action.reason];
+      commit(n=>E.placeRoadBarbarian(n,slot,dest,{...action,die}),
+        'Bárbaro '+(slot+1)+' · '+(start||'Inicio')+' → '+(dest||'Sin ubicar')+' · '+(name?name+' · ':'')+cause);
+      closeDialog();
+    });
+  const method=$('#road-method'),field=$('#road-position'),clear=$('#road-clear'),save=$('#road-save');
+  let die=null;
+  function refresh(){
+    const action=options[Number(method.value)],reason=action.reason;
+    const w=reason==='wagon'?E.wagonInfo(g.stats[action.id]):null;
+    const cleared=!!clear?.checked;
+    if(clear)clear.parentElement.hidden=reason!=='place';
+    $('#road-dice').hidden=!w;
+    $('#road-note').textContent=w?(die&&die<w.minDie?'No lo expulsas. Cierra sin moverlo.':'Anota el dado físico. Necesitas '+w.minDie+' o más. Un intento por bárbaro en tu turno.'):{
+      place:'Para mover sin sumar una carta, usa esta opción.',
+      seven:'Mueve la figura a otro tramo sin bárbaros.',
+      knight:'El caballero activo adyacente quedará inactivo. No avanza el barco bárbaro.',
+      card:'Suma una carta jugada y actualiza Mayor ejército. Si ya la anotaste en Logros, usa «Ubicar o corregir».'
+    }[reason];
+    field.disabled=cleared;
+    for(const b of document.querySelectorAll('[data-roll]'))b.setAttribute('aria-pressed',Number(b.dataset.roll)===die);
+    for(const b of document.querySelectorAll('[data-road]')){
+      b.disabled=cleared||roads.some(r=>r.toUpperCase()===b.dataset.road);
+      b.setAttribute('aria-pressed',b.dataset.road===field.value.trim().toUpperCase());
+    }
+    save.disabled=!!(w&&(!die||die<w.minDie))||(!cleared&&!field.value.trim());
+    save.textContent=cleared?'Quitar ubicación':reason==='card'?'Mover y sumar carta':reason==='knight'?'Mover y desactivar':reason==='place'?'Guardar ubicación':'Mover bárbaro';
+  }
+  method.onchange=()=>{die=null;if(clear)clear.checked=false;refresh()};
+  if(clear)clear.onchange=refresh;
+  field.oninput=refresh;
+  $('.road-edit').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.road)field.value=b.dataset.road;
+    if(b.dataset.roll)die=Number(b.dataset.roll);
+    refresh();
+  };
+  refresh();
 }

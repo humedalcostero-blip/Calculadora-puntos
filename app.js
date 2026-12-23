@@ -48,7 +48,7 @@ function toast(message) {
   if(message==='La mesa está lista.'){ $('#toast').classList.remove('show');return }
   if($('#pad-count')&&message.length<65){$('#pad-count').textContent=message;return}
   const tip = $('#bank-tip');
-  if (tip && message.length <= 50) {
+  if (tip && (message.length <= 50 || game()?.config.tradeMap==='cargo' && message===game().moves?.at(-1))) {
     $('#toast').classList.remove('show');
     const hint = tip.dataset.hint || tip.textContent;
     tip.dataset.hint = hint;
@@ -220,7 +220,7 @@ function bankRow(g, p) {
         ${bankMode(g)==='knights'?`<small>${s.basic+s.strong+s.mighty}/${E.knightStates(s).filter(Boolean).length} activos · Fuerza ${E.knightStrength(s)}</small>`:''}
         ${bankMode(g)==='sea'?`<small>${s.scenario} PV especiales</small>`:''}
         ${bankMode(g)==='trade'?`<small>${tradeShort(g,s)}</small>`:''}
-        ${bankMode(g)==='awards'&&E.cardLimit(g)?`<small>${s.vpCards} ${s.vpCards===1?'carta':'cartas'}${E.hasFleet(g.config)?' · Defensor +'+s.defender:''}</small>`:''}
+        ${bankMode(g)==='awards'&&E.cardLimit(g)?`<small>${s.vpCards} ${E.countsKnights(g.config)?'PV en cartas':s.vpCards===1?'carta':'cartas'}${E.hasFleet(g.config)?' · Defensor +'+s.defender:''}</small>`:''}
         <strong class="${total===goal-1?'near':total>=goal?'goal':''}">${fmt(total)} <small>${total===goal-1?'· a 1':total>=goal?'· Meta':'PV'}</small></strong>
       </button>
       ${build('settlements','+ Poblado','sumar poblado',s.settlements>=5 || s.settlements+s.cities>=9)}
@@ -240,7 +240,7 @@ function bankHTML(g,h) {
     trade:tradeHint(g.config),
     sea:g.config.tradeMap==='cargo'?'Nueva isla ya incluye el poblado':'Nueva isla ya incluye el poblado · Ruta +2 PV',
     knights:'Gris · libre　Ámbar · inactivo　Verde · activo',
-    awards:g.config.tradeMap==='invasion'&&!knights?'Asigna aquí la Gran ruta si corresponde':knights?'Imprenta y Constitución · una de cada una':'Las cartas ocultas solo se ven en Banco y en la ficha',
+    awards:E.countsKnights(g.config)?'Cada toque suma un caballero jugado':g.config.tradeMap==='invasion'&&!knights?'Asigna aquí la Gran ruta si corresponde':knights?'Imprenta y Constitución · una de cada una':'Las cartas ocultas solo se ven en Banco y en la ficha',
     all:'Toca el nombre para corregir la ficha'
   }[mode];
   return `${catanHeading(g)}
@@ -249,7 +249,8 @@ function bankHTML(g,h) {
       ${bankFilterBar(g)}
       <div class="move-line"><button type="button" data-action="moves" id="bank-tip" aria-label="Últimos movimientos" title="Historial">${esc(g.moves?.at(-1)||tip)}</button>${turnControl(g)}</div>
     </div>
-    <div class="sr-only" id="bank-update" role="status"></div>
+    ${g.config.tradeMap==='cargo'&&['trade','all'].includes(mode)?roadBar(g):''}
+    <div class="sr-only" id="bank-update"  role="status"></div>
     <div class="bank-grid" data-controls="${bankMode(g)}">${g.players.map(p => bankRow(g,p)).join('')}</div>
     ${knights&&(g.barbarianSteps||0)>=E.voyage?button('ck-back-step','Corregir último avance del barco','ghost wide'):''}
     ${knights&&['all','knights'].includes(mode)?`<div class="ck-tools">${button('ck-promotions','Ascender','secondary')}${button('ck-retire','Retirar','secondary ret-open','aria-label="Retirar caballero"')}${button('knight-help','Estados','ghost')}</div>`:''}
@@ -314,7 +315,8 @@ function libraryHTML() {
 }
 function helpHTML() {
   return `<div class="intro"><p class="eyebrow">REGLAS CLARAS, CUENTAS TRANQUILAS</p><h1>Una ayuda en la mesa.</h1><p>Lo necesario para empezar y saber qué se calcula.</p></div><div class="rules-list">
-  <details open><summary>Mercaderes y Bárbaros · 1.2.0</summary><p>En Catán, activa Mercaderes y Bárbaros. Elige un escenario y de 3 a 6 jugadores. Para usar solo esa expansión, toca «Jugar solo con esta expansión». La pestaña del Banco cambia según el escenario. Mesa muestra el resultado.</p><p>En Carro, Entrega registra los puntos y el oro según las mejoras. Usa +1 o −1 de oro para los peajes. En Ríos, anota el oro de la colocación inicial. En Costa, registra los prisioneros y los edificios ocupados o liberados. La ficha permite corregir cantidades. Verifica sobre el tablero las rutas y las conexiones.</p><p>Con 5 o 6 jugadores, toca la pareja de asientos para avanzar el turno. Si juegas con las tres expansiones, introduce la meta acordada.</p><p>En Pescadores, la bota cambia la meta individual. La combinación publicada con Ciudades y Caballeros usa un punto menos. Puedes elegir un punto más según tu edición. En Caravana cuentan los edificios entre dos tramos. En el escenario de carromatos, ajusta las cartas de victoria en Nombre y otras reglas según el mazo de tu caja.</p><p><a href="https://www.catan.com/traders-barbarians" target="_blank" rel="noopener">Reglas y combinaciones de Mercaderes y Bárbaros</a></p></details>
+  <details open><summary>Banco de Mercaderes · 1.3.0</summary><p>En Carro, toca Peaje y elige quién cobra. Ajusta la cantidad antes de tocar el nombre si recorriste varios tramos de la misma persona. Puedes deshacer el pago completo.</p><p>Elige uno de los tres bárbaros para registrar su tramo o moverlo. Identifica cada tramo con un nombre corto o un número. En «Mov.» puedes consultar los costes. Los PM indican movimiento y el dado muestra la tirada mínima de expulsión.</p><p>Sin Ciudades y Caballeros, usa «+ Caballero» en Logros o registra la carta al mover el bárbaro. Usa una sola opción por carta. Con Ciudades y Caballeros, selecciona el caballero activo que expulsa y quedará inactivo.</p></details>
+  <details><summary>Mercaderes y Bárbaros · 1.2.0</summary><p>En Catán, activa Mercaderes y Bárbaros. Elige un escenario y de 3 a 6 jugadores. Para usar solo esa expansión, toca «Jugar solo con esta expansión». La pestaña del Banco cambia según el escenario. Mesa muestra el resultado.</p><p>En Carro, Entrega registra los puntos y el oro según las mejoras. Usa Peaje para transferir oro y los botones de oro para ajustar el saldo. En Ríos, anota el oro de la colocación inicial. En Costa, registra los prisioneros y los edificios ocupados o liberados. La ficha permite corregir cantidades. Verifica sobre el tablero las rutas y las conexiones.</p><p>Con 5 o 6 jugadores, toca la pareja de asientos para avanzar el turno. Si juegas con las tres expansiones, introduce la meta acordada.</p><p>En Pescadores, la bota cambia la meta individual. La combinación publicada con Ciudades y Caballeros usa un punto menos. Puedes elegir un punto más según tu edición. En Caravana cuentan los edificios entre dos tramos. En el escenario de carromatos, ajusta las cartas de victoria en Nombre y otras reglas según el mazo de tu caja.</p><p><a href="https://www.catan.com/traders-barbarians" target="_blank" rel="noopener">Reglas y combinaciones de Mercaderes y Bárbaros</a></p></details>
   <details><summary>Novedades de la versión 1.1.1</summary><p>En Banco, entra en Caballeros y toca Retirar. Selecciona la ficha, revisa el motivo y confirma. Si usas Desertor puedes colocar el reemplazo. Si un atacante desplaza al caballero y no hay dónde reubicarlo, selecciona el atacante para desactivarlo. Deshacer revierte la jugada completa.</p>
   <p>En las rondas puedes completar los campos vacíos con cero. Los totales se actualizan al escribir. Pulsa Guardar ronda para confirmarlos. En UNO cuentan las manos hasta la primera que alcanza la meta.</p>
   <p>Si sales de una ficha con Atrás, se conserva un borrador. Ábrelo y elige Guardar o Descartar antes de seguir. En 7 Wonders puedes completar una categoría para toda la mesa.</p>
@@ -403,7 +405,7 @@ function editPlayer(id) {
     ${c.seafarers||c.other?sheetField('scenario',c.seafarers?'Puntos especiales':'PV de escenario','Solo bonificaciones, sin contar el poblado.'):''}</section>
     ${tradeFields(c)}
     ${c.citiesKnights?namedFields(editor.stats):''}
-    <section class="editor-section"><h3>Logros exclusivos</h3>${c.tradeMap==='cargo'?'':sheetToggle('longestRoad', c.seafarers?'Gran ruta comercial · +2':'Gran carretera / ruta comercial · +2', 'Asigna según la ruta continua del tablero.')}${!c.citiesKnights&&c.tradeMap!=='invasion'?sheetToggle('largestArmy','Mayor ejército · +2','Al menos 3 caballeros jugados; aplica las reglas de empate.'):''}${c.harbor?sheetToggle('harborCaptain','Capitán del puerto · +2','Solo con este escenario habilitado.'):''}${c.citiesKnights?sheetToggle('merchant','Mercader · +1','Para quien controla actualmente al Mercader.'):''}<p class="hint">Si el logro cambia de dueño, se quita automáticamente al anterior.</p></section>
+    ${E.countsKnights(c)&&!c.harbor?'':`<section class="editor-section"><h3>Logros exclusivos</h3>${c.tradeMap==='cargo'?'':sheetToggle('longestRoad', c.seafarers?'Gran ruta comercial · +2':'Gran carretera / ruta comercial · +2', 'Asigna según la ruta continua del tablero.')}${!c.citiesKnights&&!E.countsKnights(c)&&c.tradeMap!=='invasion'?sheetToggle('largestArmy','Mayor ejército · +2','Al menos 3 caballeros jugados; aplica las reglas de empate.'):''}${c.harbor?sheetToggle('harborCaptain','Capitán del puerto · +2','Solo con este escenario habilitado.'):''}${c.citiesKnights?sheetToggle('merchant','Mercader · +1','Para quien controla actualmente al Mercader.'):''}<p class="hint">Si el logro cambia de dueño, se quita automáticamente al anterior.</p></section>`}
     ${E.hasFleet(c)?`<section class="editor-section">${sheetField('defender','Puntos de Defensor','1 por defensa en solitario.')}</section>`:''}${c.citiesKnights?knightEditor(editor.stats):''}
     <section class="editor-section">${sheetField('custom','Ajuste de puntos','Corrección positiva o negativa.',-999999)}</section>`;
   } else if (g.mode === 'seven') {
@@ -421,6 +423,7 @@ function editPlayer(id) {
       if (g.mode === 'catan') for (const k of ['longestRoad','largestArmy','harborCaptain','merchant']) if (updated[k]) next.players.forEach(p=>{ next.stats[p.id][k] = false; });
       if(g.mode==='catan' && g.config.tradeMap==='fishing' && updated.boot)next.players.forEach(p=>{next.stats[p.id].boot=false});
       next.stats[id] = updated;
+      if(next.mode==='catan' && E.countsKnights(next.config))E.resolveArmy(next);
     }, p.name+' · Ficha guardada');
     dropPending(g.id,id);save();
     closeDialog();render();
@@ -436,6 +439,7 @@ function readEditor() {
   if (game().mode === 'catan') {
     if (game().config.citiesKnights) readNamedFields(stats);
     if (game().config.citiesKnights) E.setKnights(stats,Array.from(document.querySelectorAll('[data-knight]'),input=>Number(input.value)));
+    if(E.oldArmy(game())?.id===editor.id && !stats.playedKnights) delete stats.playedKnights;
     E.validateCatan(stats);
   }
   return stats;
@@ -576,10 +580,10 @@ document.addEventListener('click', event=>{
   const action=el.dataset.action;
   try {
     if (view==='game' && game()?.mode==='catan' && !game().finished && game().config.citiesKnights &&
-        game().barbarianSteps>=E.voyage && ['ck-trade','ck-retire','ck-retire-slot','ck-knight','ck-promote','ck-promotions','ck-award','ck-take','bank-move','edit-player','sea-move','finish'].includes(action)) {
+        game().barbarianSteps>=E.voyage && ['ck-road','ck-trade','ck-retire','ck-retire-slot','ck-knight','ck-promote','ck-promotions','ck-award','ck-take','bank-move','edit-player','sea-move','finish'].includes(action)) {
       return resolveAttack();
     }
-    if(view==='game'&&game()?.mode==='catan'&&['ck-trade','ck-retire','ck-retire-slot','ck-promotions','ck-knight','ck-promote','ck-award','ck-take','bank-move','sea-move','resolve-attack','ck-advance'].includes(action)){
+    if(view==='game'&&game()?.mode==='catan'&&['ck-road','ck-trade','ck-retire','ck-retire-slot','ck-promotions','ck-knight','ck-promote','ck-award','ck-take','bank-move','sea-move','resolve-attack','ck-advance'].includes(action)){
       const p=game().players.find(p=>pendingFor(game(),p.id));
       if(p){closeDialog();editPlayer(p.id);return}
     }
@@ -842,7 +846,27 @@ function storeSheet(){
   save();
 }
 function restoreSheet(g,id){
-  const draft=pendingFor(g,id),inputs=sheetInputs();
+  let draft=pendingFor(g,id);
+  const inputs=sheetInputs();
+  // Up to 1.2.0 the form used a manual army toggle after the three wagon fields.
+  if(draft && g.mode==='catan' && E.countsKnights(g.config) && draft.base!==editor.initial){
+    const start=inputs.findIndex(el=>el.dataset.stat==='playedKnights');
+    const migrate=values=>{
+      if(start<0 || !Array.isArray(values) || typeof values[start+3]!=='boolean')return values;
+      const copy=values.slice();
+      copy.splice(start+3,1);
+      copy.splice(start,0,'0');
+      return copy;
+    };
+    try{
+      const base=JSON.parse(draft.base);
+      if(typeof base[start+3]==='boolean' && JSON.stringify(migrate(base))===editor.initial){
+        const changed=draft.controls[start+3]!==base[start+3];
+        draft={...draft,base:editor.initial,controls:migrate(draft.controls)};
+        if(changed)$('#stat-playedKnights').closest('.editor-section').insertAdjacentHTML('afterbegin','<p class="note">Tu borrador cambiaba Mayor ejército. Confirma cuántas cartas se han jugado.</p>');
+      }
+    }catch{ /* Ignore an incompatible old draft. */ }
+  }
   if(draft&&draft.base===editor.initial&&draft.controls.length===inputs.length){
     inputs.forEach((el,i)=>{if(el.type==='checkbox')el.checked=draft.controls[i];else el.value=draft.controls[i]});
     if($('#raw-counts'))$('#stat-cities').readOnly=!$('#raw-counts').checked;

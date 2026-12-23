@@ -100,3 +100,89 @@ test('Respaldo anterior conserva puntos y las partidas nuevas validan valores',(
   assert.throws(()=>game('__proto__'));const c=game('cargo');c.stats.p0.wagon=5;
   assert.throws(()=>E.validateGame(c));assert.equal(game('cargo',3,{standardStart:false}).stats.p0.gold,0);
 });
+
+test('Los cinco niveles muestran PM, tirada mínima y oro correctos',()=>{
+  assert.deepEqual([0,1,2,3,4].map(wagon=>Object.values(E.wagonInfo({wagon}))),
+    [[4,null,1],[5,6,2],[6,5,3],[7,4,4],[7,3,5]]);
+});
+for(const n of [3,4,5,6]){
+  test('Peaje conserva el oro y los puntos con '+n+' personas',()=>{
+    const g=game('cargo',n),id='p'+(n-1);
+    E.payToll(g,id,'p0');E.payToll(g,id,'p0',4);
+    assert.equal(g.stats[id].gold,0);assert.equal(g.stats.p0.gold,10);
+    assert.equal(total(g),3);assert.equal(total(g,id),3);
+    const original=E.clone(g);
+    for(const args of [[id,'p0'],['p0','p0'],['p0','p1',-1],['p0',id,1.5],['p0','bad']]){
+      assert.throws(()=>E.payToll(g,...args));assert.deepEqual(g,original);
+    }
+    assert.deepEqual(E.validateGame(g),g);
+  });
+}
+test('No se permiten peajes fuera de Carromatos ni en partidas terminadas',()=>{
+  assert.throws(()=>E.payToll(game('rivers'),'p0','p1'));
+  const g=game('cargo');g.finished=true;
+  assert.throws(()=>E.payToll(g,'p0','p1'));
+  assert.throws(()=>E.placeRoadBarbarian(g,0,'T9'));
+  assert.throws(()=>E.playKnightCard(g,'p0'));
+});
+test('Mayor ejército se obtiene con 3 cartas, se conserva en empate y se traspasa al superar',()=>{
+  const g=game('cargo',6);
+  for(let i=0;i<2;i++)E.playKnightCard(g,'p0');
+  assert.equal(total(g),3);E.playKnightCard(g,'p0');assert.equal(total(g),5);
+  for(let i=0;i<3;i++)E.playKnightCard(g,'p5');
+  assert.equal(total(g),5);assert.equal(total(g,'p5'),3);
+  E.playKnightCard(g,'p5');assert.equal(total(g),3);assert.equal(total(g,'p5'),5);
+  assert.throws(()=>E.claim(g,'p0','largestArmy'));
+  g.stats.p5.playedKnights=1;E.resolveArmy(g);assert.equal(total(g),5);
+  g.stats.p0.playedKnights=2;E.resolveArmy(g);assert.equal(total(g),3);
+});
+test('Una partida anterior conserva el título manual hasta anotar las cartas reales',()=>{
+  const g=game('cargo');g.stats.p2.largestArmy=true;
+  const restored=E.validateGame(g);assert.equal(total(restored,'p2'),5);
+  assert.throws(()=>E.playKnightCard(restored,'p1'));assert.equal(total(restored,'p2'),5);
+  restored.stats.p2.playedKnights=4;
+  E.playKnightCard(restored,'p1');assert.equal(total(restored,'p2'),5);
+});
+test('Las tres posiciones no aceptan repeticiones, incluso con espacios y mayúsculas',()=>{
+  const g=game('cargo');
+  for(const [i,text] of ['T1','Tramo norte','5 y 8'].entries())E.placeRoadBarbarian(g,i,text);
+  const before=E.clone(g);
+  for(const [i,text] of [[2,'  TRAMO   norte '],[3,'T2'],[0,'x'.repeat(33)],[0,null]]){
+    assert.throws(()=>E.placeRoadBarbarian(g,i,text));assert.deepEqual(g,before);
+  }
+  E.placeRoadBarbarian(g,0,'T2',{reason:'seven'});
+  assert.deepEqual(E.roadPositions(E.validateGame(g)),['T2','Tramo norte','5 y 8']);
+  E.placeRoadBarbarian(g,1,'');assert.equal(E.roadPositions(g)[1],'');
+  for(const invalid of [['T1','T1',''],[],[1,'',''],['','']]){
+    g.roadBarbarians=invalid;assert.throws(()=>E.validateGame(g));
+  }
+});
+test('Una carta y el cambio de posición se aplican juntos',()=>{
+  const g=game('cargo');E.placeRoadBarbarian(g,0,'T2');E.placeRoadBarbarian(g,1,'T1');
+  const card={reason:'card',id:'p0'};
+  for(const invalid of ['T1','T2',''])assert.throws(()=>E.placeRoadBarbarian(g,0,invalid,card));
+  assert.equal(g.stats.p0.playedKnights,undefined);
+  E.placeRoadBarbarian(g,0,'T3',card);
+  assert.equal(g.stats.p0.playedKnights,1);assert.equal(g.roadBarbarians[0],'T3');
+});
+test('Solo un caballero activo expulsa y su acción no afecta a la flota',()=>{
+  const g=game('cargo',6,{citiesKnights:true});
+  E.setKnights(g.stats.p1,[0,2,0,0,0,0]);E.advanceBarbarians(g);
+  assert.throws(()=>E.playKnightCard(g,'p1'));
+  const use={reason:'knight',id:'p1',knight:1};
+  E.placeRoadBarbarian(g,0,'T3');
+  assert.throws(()=>E.placeRoadBarbarian(g,2,'T3',use));assert.equal(E.defense(g).strength,1);
+  E.placeRoadBarbarian(g,2,'T7',use);
+  assert.equal(g.barbarianSteps,1);assert.equal(E.defense(g).strength,0);
+  assert.equal(E.knightStates(g.stats.p1)[1],1);
+  assert.throws(()=>E.placeRoadBarbarian(g,2,'T8',use));
+});
+test('Expulsión verifica cada resultado y respeta el tramo previo si el dado falla',()=>{
+  for(let wagon=0;wagon<5;wagon++)for(let die=1;die<=6;die++){
+    const g=game('cargo');g.stats.p0.wagon=wagon;
+    E.placeRoadBarbarian(g,0,'T3');
+    const move=()=>E.placeRoadBarbarian(g,0,'T4',{reason:'wagon',id:'p0',die});
+    if(die>=7-wagon){move();assert.equal(g.roadBarbarians[0],'T4')}
+    else{assert.throws(move);assert.equal(g.roadBarbarians[0],'T3')}
+  }
+});
