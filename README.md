@@ -2,7 +2,9 @@
 
 Calculadora en español para llevar los puntos de tus juegos desde el celular. Incluye Catán, 7 Wonders, UNO, Carioca, dominó, puntos con meta, puntuación libre y juegos personalizados.
 
-**Esta carpeta está lista para subir a GitHub. No necesitas instalar paquetes ni ejecutar una construcción para publicarla.**
+[Abrir A la mesa](https://humedalcostero-blip.github.io/Calculadora-puntos/)
+
+La web comparte las reglas y la interfaz de juego de Android 1.2.0. Las partidas se guardan en cada dispositivo y aplicación. Para llevar una partida del teléfono a la web o viceversa, exporta una copia JSON e impórtala en Mis partidas.
 
 ## Subir a GitHub y activar la calculadora
 
@@ -44,7 +46,10 @@ La dirección suele tener la forma `https://TU-USUARIO.github.io/TU-REPOSITORIO/
 │   └── CARIOCA.md          Secuencias y funcionamiento de Carioca
 └── tests/
     ├── scoring.test.cjs   Pruebas de cálculo
-    └── carioca.test.cjs   Pruebas de objetivos de Carioca
+    ├── carioca.test.cjs   Objetivos de Carioca
+    ├── mobile.test.cjs    Uso en el celular y resultados
+    ├── retire.test.cjs    Retiro de caballeros
+    └── traders.test.cjs   Mercaderes y Bárbaros
 ```
 
 Los archivos de la aplicación permanecen juntos para facilitar las subidas manuales. La documentación y las pruebas están en sus propias carpetas. No se incluyen configuraciones de Sites, credenciales, copias antiguas ni archivos temporales.
@@ -64,9 +69,9 @@ Catán admite 3–6 participantes (5–6 con ampliación), 7 Wonders 3–7, UNO 
 
 ## Catán · Banco y Mesa
 
-Selecciona 3, 4, 5 o 6 jugadores y el color de cada participante. Con 5 o 6 se indica la ampliación. Puedes activar Navegantes y Ciudades y Caballeros por separado o combinarlos. Si desmarcas ambas opciones, juegas al juego base. El inicio estándar asigna dos poblados, o un poblado y una ciudad con Ciudades y Caballeros. Desmárcalo para empezar en cero.
+Selecciona de 3 a 6 jugadores y un color por persona. Puedes activar Navegantes, Ciudades y Caballeros y Mercaderes y Bárbaros. Desmarca las tres para jugar al juego base. El inicio estándar asigna dos poblados. Con Ciudades y Caballeros, Carromatos o El ataque de los bárbaros, asigna un poblado y una ciudad. Desmárcalo para empezar en cero.
 
-**Banco** conserva los asientos. Abre en Construir para mostrar de 3 a 6 jugadores. Elige Caballeros, Navegantes o Logros según la jugada. Todo reúne los controles por jugador. En el celular, las pestañas permiten ver más jugadores a la vez. La vista Todo reúne más opciones en cada fila y requiere desplazarse. En Banco, consulta el escenario en el menú de la partida o en Mesa. Cada cambio se guarda y se puede deshacer. Pulsa un nombre para editar la ficha, los logros o las cantidades.
+**Banco** conserva los asientos. La pestaña de construcciones se llama Obras cuando activas Mercaderes y Bárbaros. Elige Caballeros, Navegantes o Logros según la jugada. Todo reúne los controles por jugador. En el celular, las pestañas permiten ver más jugadores a la vez. La vista Todo reúne más opciones en cada fila y requiere desplazarse. En Banco, consulta el escenario en el menú de la partida o en Mesa. Cada cambio se guarda y se puede deshacer. Pulsa un nombre para editar la ficha, los logros o las cantidades.
 
 - **↑ Ciudad** reemplaza un poblado y suma un punto neto. En la ficha, + aplica la misma mejora y − devuelve el poblado. Para anotar ciudades iniciales o reconstruir un tablero, usa «Corregir cantidades».
 - **Caballeros** muestra las fichas disponibles, inactivas y activas. Toca una ficha libre de nivel 1 para contratarla, y vuelve a tocarla para activarla. Para ascender, toca una ficha libre de rango superior o pulsa Ascender. El escudo que toques será el destino del ascenso. Con el botón general se elige la primera ficha libre. Hay dos piezas de cada nivel. El ascenso de 2 a 3 requiere Política de nivel 3. Verifica recursos, ubicación y el límite de un ascenso por caballero por turno en el tablero.
@@ -80,6 +85,24 @@ Selecciona 3, 4, 5 o 6 jugadores y el color de cada participante. Con 5 o 6 se i
   - **Puntos especiales** suma 1 PV por toque. El total incluye las bonificaciones de Nueva isla y se puede corregir en la ficha.
 
 **Mesa** ordena la clasificación y permite abrir la ficha. Durante la partida oculta las cartas secretas del juego base en la clasificación. La ficha muestra el total completo. Pantalla completa funciona en navegadores compatibles en el mismo dispositivo.
+
+### Mercaderes y Bárbaros
+
+Elige un escenario. Para desactivar las demás expansiones y reglas opcionales, toca «Jugar solo con esta expansión». Con cinco o seis jugadores, el Banco muestra la pareja de asientos. Toca los números para avanzar o cambia el primero en el menú de la partida.
+
+| Escenario | Pestaña en Banco | Meta sin otras expansiones |
+| --- | --- | --- |
+| Mercaderes y Bárbaros | Carro registra entregas, mejoras y oro. La cuarta mejora añade 1 PV. | 13 PV |
+| Los pescadores de Catán | Bota cambia la meta individual sin alterar el puntaje. | 10 PV o 11 con bota |
+| Los ríos de Catán | Ríos registra puentes y oro. Anota el oro inicial y la calculadora asignará los puntos por riqueza. | 10 PV |
+| La gran caravana | Caravana cuenta una vez cada edificio conectado, incluso tras mejorarlo. | 12 PV |
+| El ataque de los bárbaros | Costa registra prisioneros, ocupaciones y liberaciones. | 12 PV |
+
+En Carro puedes ajustar el número de cartas de victoria del mazo en «Nombre y otras reglas». En Pescadores comprueba la meta de la bota al combinar expansiones. Con las tres expansiones a la vez, indica la meta acordada en la mesa. Comprueba las rutas y posiciones sobre el tablero.
+
+Para retirar un caballero en Ciudades y Caballeros, ve a Banco → Caballeros → Retirar. Elige la ficha y el motivo. Si usaste Desertor, puedes indicar quién coloca el reemplazo.
+
+[Reglamentos y combinaciones de Mercaderes y Bárbaros](https://www.catan.com/traders-barbarians)
 
 ### Metas sugeridas de Navegantes
 

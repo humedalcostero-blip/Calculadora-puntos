@@ -1,4 +1,4 @@
-const CACHE = 'a-la-mesa-v4-catan-movil-1';
+const CACHE = 'a-la-mesa-v7-mercaderes-120';
 const FILES = ['./','./index.html','./styles.css','./score-engine.js','./catan.js','./app.js','./icon.svg','./manifest.webmanifest'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'}))))); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('a-la-mesa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });

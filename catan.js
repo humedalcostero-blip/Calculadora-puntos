@@ -15,6 +15,9 @@ function initCatanSetup(s,previous,template) {
     const last=previous?.config.seaMap ? previous.config : null;
     c.seafarers=last?.seafarers ?? true;
     c.citiesKnights=last?.citiesKnights ?? true;
+    c.tradeMap=last?.tradeMap||'';
+    if(c.tradeMap==='cargo' && last.cargoCards!==undefined)c.cargoCards=last.cargoCards;
+    if(c.tradeMap==='fishing')c.bootDelta=last.bootDelta??1;
     c.harbor=last?.harbor ?? false;
     c.seaMap=last?.seaMap || 'shores';
     c.target=E.suggestedGoal(c) ?? last?.target ?? 14;
@@ -50,7 +53,8 @@ function catanSetupHTML(s) {
         <div class="section-top"><h2>Jugadores</h2><span class="badge green">${n>4?'Ampliación 5–6':'Mesa de 3–4'}</span></div>
         <div class="ck-size">${[3,4,5,6].map(i=>`<button type="button" aria-label="${i} jugadores" aria-pressed="${i===n}" data-action="ck-size" data-size="${i}">${i}</button>`).join('')}</div>
         <div class="ck-options">${toggle('seafarers','Navegantes')}${toggle('citiesKnights','Ciudades y Caballeros')}</div>
-        <div class="players">${s.players.map((p,i)=>`<div class="player-edit">
+        ${tradeSetup(c,n)}
+        ${playerPicker()}<div class="players">${s.players.map((p,i)=>`<div class="player-edit">
           <select aria-label="Color del jugador ${i+1}" data-color-index="${i}" style="border-left:7px solid ${piece(p)}">${pieceColors.map(([name],j)=>`<option value="${j}" ${j===p.color?'selected':''}>${name}</option>`).join('')}</select>
           <input type="text" aria-label="Nombre del jugador ${i+1}" name="name-${p.id}" value="${esc(p.name)}" maxlength="28" required autocomplete="off">
         </div>`).join('')}</div>
@@ -60,30 +64,38 @@ function catanSetupHTML(s) {
         <h2>Reglas de inicio</h2>
 
         ${c.seafarers?`<div class="field"><label for="seaMap">Escenario de Navegantes</label><select id="seaMap" name="seaMap">${Object.keys(maps).map(k=>`<option value="${k}" ${c.seaMap===k?'selected':''}>${seaName({seaMap:k},n)}</option>`).join('')}</select></div>`:''}
-        <div class="ck-goal"><label for="target">Meta de victoria</label><input id="target" name="target" type="number" min="1" max="999999" inputmode="numeric" required value="${c.target}"><b>PV</b></div>
+        ${E.tradeConflict(c)?'<p class="error">El mapa no admite este escenario. Cambia de mapa o desmarca Navegantes.</p>':c.tradeMap&&c.seafarers&&(c.citiesKnights||n>4||c.seaMap==='custom'||(c.tradeMap==='rivers'&&['islands','world'].includes(c.seaMap)))?'<p class="hint">Combinación personalizada. Comprueba el mapa y la meta con tu mesa.</p>':''}
+        <div class="ck-goal"><label for="target">Meta de victoria</label><input id="target" name="target" type="number" min="1" max="999999" inputmode="numeric" required value="${c.target||''}"><b>PV</b></div>
         <p class="hint">${goal===null?'Indica la meta final acordada para el escenario.':`Sugerencia de ${goal} PV${c.seafarers&&c.citiesKnights?' ('+(goal-2-Number(c.harbor))+' del escenario + 2 de la expansión)':''}${c.harbor?' · Incluye 1 PV por Capitán del puerto':''}. Puedes editarla.`}</p>
-        <label class="ck-option"><input type="checkbox" name="standardStart" ${c.standardStart?'checked':''}>Inicio estándar · ${c.citiesKnights?'1 poblado y 1 ciudad':'2 poblados'}</label>
+        <label class="ck-option"><input type="checkbox" name="standardStart" ${c.standardStart?'checked':''}>Inicio estándar · ${E.startCity(c)?'1 poblado y 1 ciudad':'2 poblados'}</label>
         <p class="hint">Desmarca para comenzar en cero.</p>
         <details ${s.more?'open':''}><summary>Nombre y otras reglas</summary>
           <div class="field"><label for="game-name">Nombre de la partida</label><input id="game-name" name="game-name" maxlength="60" value="${esc(s.name)}"></div>
+          ${c.tradeMap==='cargo'&&!c.citiesKnights?`<div class="field"><label for="cargoCards">Cartas de victoria en el mazo de carromatos</label><input name="cargoCards" id="cargoCards" type="number" inputmode="numeric" min="0" max="15" placeholder="${n>4?5:3}" value="${c.cargoCards??''}"><small>El límite inicial es ${n>4?5:3}. Puedes ajustarlo según tu edición.</small></div>`:''}
           ${toggle('harbor','Capitán del puerto')}${toggle('other','Otros puntos de escenario')}
         </details>
       </section>
     </div>
     <p id="setup-error" class="error" role="alert"></p>
-    <div class="setup-action"><p>${n} jugadores · ${c.standardStart?(c.citiesKnights?3:2):0} PV iniciales</p><button class="btn" type="submit">Comenzar con ${n} jugadores ${icon('arrow')}</button></div>
+    <div class="setup-action"><p>${n} jugadores · ${c.standardStart?(E.startCity(c)?3:2):0} ${c.tradeMap==='rivers'?'PV en edificios':'PV iniciales'}</p><button class="btn" type="submit">Comenzar con ${n} jugadores ${icon('arrow')}</button></div>
   </form>`;
 }
 function catanSetupChange(el) {
   const s=setup,c=s.config,old=E.suggestedGoal(c);
   const selected=el.name,idx=el.dataset.colorIndex;
-  if (idx===undefined && !['seafarers','citiesKnights','seaMap','standardStart','harbor'].includes(selected)) return;
+  if (idx===undefined && !['seafarers','citiesKnights','seaMap','traders','tradeMap','bootDelta','standardStart','harbor'].includes(selected)) return;
   readSetup();
   if (idx!==undefined) {
     const p=s.players[Number(idx)],color=Number(el.value),other=s.players.find(o=>o.color===color);
     if (other) other.color=p.color;
     p.color=color;
-  } else if (selected!=='standardStart' && (old===null || old===c.target)) c.target=E.suggestedGoal(c)??c.target;
+  } else if(!['standardStart','bootDelta'].includes(selected)) {
+    if(c.tradeMap==='fishing' && ['citiesKnights','tradeMap','seafarers'].includes(selected))c.bootDelta=c.citiesKnights&&!c.seafarers?-1:1;
+    if(old===null || old===c.target || !c.target || ['traders','tradeMap'].includes(selected)){
+      const goal=E.suggestedGoal(c);
+      c.target=goal??(c.tradeMap && c.seafarers && c.citiesKnights ? 0 : c.target);
+    }
+  }
   render();
   $(idx===undefined?`[name="${selected}"]`:`[data-color-index="${idx}"]`)?.focus({preventScroll:true});
 }
@@ -98,17 +110,22 @@ function catanHeading(g) {
     </div>
     <button class="icon-btn" data-action="game-menu" aria-label="Opciones de partida">${icon('more')}</button>
   </div>
-  ${g.config.seafarers?`<p class="ck-map">Navegantes · ${seaName(g.config,g.players.length)}</p>`:''}`;
+  ${g.config.tradeMap||g.config.seafarers?`<p class="ck-map">${[E.tradeMaps[g.config.tradeMap]?.name,g.config.seafarers?(g.config.tradeMap?'':'Navegantes · ')+seaName(g.config,g.players.length):''].filter(Boolean).join(' · ')}</p>`:''}`;
 }
 function catanSetupFields(s,f) {
   s.more=$('.ck-setup details').open;
   s.name=s.name||'Catán';
+  s.config.tradeMap=f.has('traders')?(f.get('tradeMap')||'cargo'):'';
+  if(s.config.tradeMap==='cargo'&&f.get('cargoCards'))s.config.cargoCards=E.integer(f.get('cargoCards'),0,15);
+  else delete s.config.cargoCards;
+  if(s.config.tradeMap==='fishing')s.config.bootDelta=Number(f.get('bootDelta')||1);
+  else delete s.config.bootDelta;
   s.config.standardStart=f.has('standardStart');
   if (f.has('seaMap')) s.config.seaMap=f.get('seaMap');
 }
 function catanStatus(g,s) {
   const c=g.config;
-  return [s.longestRoad?(c.seafarers?'Gran ruta comercial +2':'Gran ruta +2'):'',c.citiesKnights&&s.merchant?'Mercader +1':'',
+  return [tradeSummary(g,s),s.longestRoad?(c.seafarers?'Gran ruta comercial +2':'Gran ruta +2'):'',c.citiesKnights&&s.merchant?'Mercader +1':'',
     c.citiesKnights&&s.vpCards?(s.progress?Object.keys(s.progress).map(k=>E.progressNames[k]+' +1').join(' · '):'Cartas +'+s.vpCards):'',!c.citiesKnights&&s.largestArmy?'Ejército +2':'',c.harbor&&s.harborCaptain?'Puerto +2':'',c.citiesKnights&&s.metropolises?(s.metro?Object.keys(s.metro).map(k=>E.metroNames[k]+' +2').join(' · '):'Metrópolis × '+s.metropolises):'',c.citiesKnights&&s.defender?'Defensor +'+s.defender:''].filter(Boolean).join(' · ');
 }
 function seaButtons(g,p) {
@@ -118,7 +135,7 @@ function seaButtons(g,p) {
   const name=esc(p.name);
   return `<div class="sea-controls">
     <button ${attr('landing')} aria-label="${name}, nueva isla, +${points} PV con poblado" ${s.settlements>=5?'disabled':''}>Nueva isla <b>+${points} PV</b></button>
-    <button ${attr('route')} aria-pressed="${s.longestRoad}" aria-label="${name}, gran ruta comercial, 2 PV">Gran ruta comercial${s.longestRoad?' ✓':''}</button>
+    ${g.config.tradeMap==='cargo'?'':`<button ${attr('route')} aria-pressed="${s.longestRoad}" aria-label="${name}, gran ruta comercial, 2 PV">Gran ruta comercial${s.longestRoad?' ✓':''}</button>`}
     <button ${attr('point')} aria-label="${name}, puntos especiales, sumar 1 a ${s.scenario}">Puntos especiales <b>+1</b></button>
   </div>`;
 }
@@ -171,25 +188,32 @@ function tableHTML(g) {
     return {...p,total};
   }).sort((a,b)=>b.total-a.total);
   return `<div class="ck-table">
-    ${catanHeading(g)}
-    ${c.citiesKnights?bankDefense(g):''}
+    ${catanHeading(g)}${draftBanner(g)}
+    ${E.hasFleet(c)?bankDefense(g):''}
     <div class="ck-table-title"><b>Clasificación</b>${button('ck-screen',document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa','ghost')}</div>
     <div class="ck-ranking">${rows.map(p=>{
-      const s=g.stats[p.id],extra=catanStatus(g,s);
+      const s=g.stats[p.id],extra=catanStatus(g,s),goal=E.goalFor(g,p.id);
       return `<button type="button" class="ck-line" style="--piece:${piece(p)}" data-action="edit-player" data-id="${p.id}">
         <span class="ck-place">${rows.findIndex(q=>q.total===p.total)+1}</span>
         <span><strong>${esc(p.name)}</strong><small>${s.settlements} pobl. · ${s.cities} ciud.${c.citiesKnights?' · Fuerza '+E.knightStrength(s):''}</small>
         ${c.seafarers&&s.scenario?`<small>Puntos especiales · ${s.scenario}</small>`:''}
         ${extra?`<small class="ck-logros">${extra}</small>`:''}</span>
-        <span class="ck-pv">${fmt(p.total)}<small>${p.total>=c.target?'Meta':'Faltan '+fmt(c.target-p.total)}</small></span>
+        <span class="ck-pv">${fmt(p.total)}<small>${p.total>=goal?'Meta':'Faltan '+fmt(goal-p.total)}</small></span>
       </button>`;
     }).join('')}</div>
-    <p class="bank-hint">${c.citiesKnights?'Barco bárbaro · '+Math.min(E.voyage,g.barbarianSteps||0)+'/'+E.voyage+'.':'Clasificación pública sin cartas de victoria ocultas.'} Toca un jugador para corregir su ficha.</p>
+    <p class="bank-hint">${c.citiesKnights&&!E.hasFleet(c)?'Combate en la costa.':c.citiesKnights?'Barco bárbaro · '+Math.min(E.voyage,g.barbarianSteps||0)+'/'+E.voyage+'.':'Clasificación pública sin cartas de victoria ocultas.'} Toca un jugador para corregir su ficha.</p>
     <p class="bank-hint">Usa Banco para registrar movimientos y finalizar.</p>
   </div>`;
 }
 function catanAction(action,el) {
   const g=game(),{id,key,slot,size}=el.dataset;
+  if(action==='ck-trade-only'){
+    readSetup();
+    const c=setup.config;
+    c.seafarers=c.citiesKnights=c.harbor=c.other=false;
+    if(c.tradeMap==='fishing')c.bootDelta=1;
+    c.target=E.suggestedGoal(c); render();return;
+  }
   if (action==='ck-size') {
     readSetup(); resizeCatan(setup,Number(size)); render();
     $(`[data-size="${size}"]`).focus({preventScroll:true});
@@ -205,6 +229,9 @@ function catanAction(action,el) {
   }
   if (!bankView(g))return;
   const p=g.players.find(p=>p.id===id),s=g.stats[id];
+  if(action==='ck-trade')return commit(n=>E.tradeMove(n,id,key),p.name+' · '+tradeNotice(g,s,key));
+  if (action==='ck-retire')return chooseRetirement(g);
+  if (action==='ck-retire-slot')return confirmRetirement(g,p,Number(slot));
   if (action==='ck-filter') {
     bankFilters.set(g.id,el.dataset.filter);
     render();
@@ -251,9 +278,11 @@ function bankMode(g) {
   return bankFilters.get(g.id) || 'build';
 }
 function bankFilterBar(g) {
-  const options=[['build','Construir']];
-  if(g.config.citiesKnights)options.push(['knights','Caballeros']);
-  if(g.config.seafarers)options.push(['sea','Navegantes']);
+  const t=E.tradeMaps[g.config.tradeMap];
+  const options=[['build',t?'Obras':'Construir']];
+  if(g.config.citiesKnights)options.push(['knights',t&&g.config.seafarers?'Caball.':'Caballeros']);
+  if(g.config.seafarers)options.push(['sea',t?'Islas':'Navegantes']);
+  if(t)options.push(['trade',t.tab]);
   options.push(['awards','Logros'],['all','Todo']);
   return `<div class="ck-filter" role="group" aria-label="Controles del banco">${options.map(([key,label])=>
     `<button type="button" data-action="ck-filter" data-filter="${key}" aria-pressed="${bankMode(g)===key}">${label}</button>`).join('')}</div>`;
@@ -271,8 +300,8 @@ function awardButtons(g,p) {
   }).join('');
   return `<div class="ck-awards">
     ${c.citiesKnights?progress+tile('merchant','Mercader',1)+act('metro','Metrópolis',s.metropolises?2*s.metropolises+' PV':'+2 PV',s.metropolises>0)
-      :act('vpCards','Carta oculta','+1 PV',false,full)+tile('largestArmy','Ejército',2)}
-    ${!c.seafarers?tile('longestRoad','Gran ruta',2):''}
+      :c.tradeMap==='invasion'?'':act('vpCards','Carta oculta','+1 PV',false,full)+tile('largestArmy','Ejército',2)}
+    ${!c.seafarers&&c.tradeMap!=='cargo'?tile('longestRoad','Gran ruta',2):''}
     ${c.harbor?tile('harborCaptain','Capitán',2):''}
   </div>`;
 }
@@ -333,4 +362,170 @@ function fleetControl(g) {
   return `<button type="button" class="ck-fleet" data-action="${due?'resolve-attack':'ck-advance'}" aria-label="${label}, ${n} de ${E.voyage}">
     <span>${label}</span><span class="ck-track" aria-hidden="true">${marks}</span><b>${n}/${E.voyage}</b>
   </button>`;
+}
+
+// The reserve is separate from the ordinary activation toggle.
+function chooseRetirement(g){
+  const rows=g.players.map(p=>{
+    const states=E.knightStates(g.stats[p.id]);
+    if(!states.some(Boolean))return '';
+    return `<section class="ret-row" style="--piece:${piece(p)}">
+      <b>${esc(p.name)}</b><div class="ret-slots">
+      ${states.map((v,i)=>{
+        const rank=1+Math.floor(i/2),label=['en reserva','inactivo','activo'][v];
+        return `<button type="button" data-action="ck-retire-slot" data-id="${p.id}" data-slot="${i}" data-state="${v}" ${v?'':'disabled'}
+          aria-label="${esc(p.name)}, nivel ${rank}, ficha ${i%2+1}, ${label}">${rank}<small>${['—','Inact.','Activo'][v]}</small></button>`
+      }).join('')}</div></section>`
+  }).join('');
+  openDialog('Retirar caballero',rows?
+    `<p class="hint">Toca la ficha que vuelve a la reserva.</p>${rows}`:
+    '<p>No hay caballeros en el tablero. Todas las fichas están en reserva.</p>',rows?'':button('close-dialog','Cerrar','secondary wide'));
+  if(rows)$('#dialog').classList.add('ret-picker');
+}
+function confirmRetirement(g,p,i){
+  const state=E.knightStates(g.stats[p.id])[i],rank=Math.floor(i/2)+1;
+  if(!state)throw Error('Esa ficha ya está en la reserva.');
+  const actions=[{name:'Intriga o atacante ya desactivado',other:null,slot:null}];
+  const recipients=[{name:'Sin reemplazo',other:null,slot:null}];
+  for(const q of g.players){
+    if(q.id===p.id)continue;
+    const pieces=E.knightStates(g.stats[q.id]);
+    const free=pieces.slice(2*rank-2,2*rank).includes(0);
+    recipients.push({name:q.name+(free?'':' · sin ficha libre'),other:q.id,slot:null,disabled:!free});
+    pieces.forEach((v,j)=>{
+      const power=1+Math.floor(j/2);
+      if(v===2 && power>rank)
+        actions.push({name:`${q.name} · nivel ${power} · ficha ${j%2+1}`,other:q.id,slot:j});
+    });
+  }
+  const active=state===2?'activo':'inactivo',before=E.defense(g).strength;
+  const title=`${p.name} · nivel ${rank} · ficha ${i%2+1}`;
+  const body=`<div class="ret-selected" style="--piece:${piece(p)}"><strong>${esc(p.name)}</strong><br>Nivel ${rank} · ficha ${i%2+1} · ${active}</div>
+    <div class="ret-types"><button type="button" data-reason="displaced" aria-pressed="true">Sin espacio</button><button type="button" data-reason="deserter" aria-pressed="false">Desertor</button></div>
+    <p id="ret-help" class="hint"></p>
+    <label id="ret-target"><span></span><select id="ret-person" name="person"></select></label>
+    <div class="ret-impact" aria-live="polite"></div>`;
+  let reason='displaced',options=actions;
+  function selection(){
+    const item=options[Number($('#ret-person').value)];
+    if(!item||item.disabled)throw Error('Selecciona una opción disponible.');
+    return item;
+  }
+  function run(n,who){
+    if(E.knightStates(n.stats[p.id])[i]!==state)throw Error('La ficha cambió. Vuelve a seleccionarla.');
+    return E.retireKnight(n,p.id,i,reason,who.other,who.slot);
+  }
+  function preview(){
+    const who=selection(),copy=E.clone(g);
+    const {destination}=run(copy,who);
+    const after=E.defense(copy).strength;
+    const extra=who.other===null?'':reason==='deserter'?
+      ` ${who.name} coloca su ficha ${destination%2+1} de nivel ${rank} en estado ${active}.`:
+      ' El atacante queda inactivo.';
+    $('.ret-impact').textContent=`Defensa ${before} → ${after}. La ficha vuelve a la reserva.${extra}`;
+  }
+  function choose(value){
+    reason=value;
+    const deserter=value==='deserter';
+    options=deserter?recipients:actions;
+    document.querySelectorAll('#dialog [data-reason]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.reason===value)));
+    $('#ret-help').textContent=deserter?
+      'El jugador afectado elige qué caballero retira. Si quien jugó la carta puede colocar uno del mismo nivel, selecciónalo abajo.':
+      'Retira esta ficha solo si no hay una encrucijada válida para reubicarla. Si hay espacio, cancela y conserva su estado.';
+    $('#ret-target').hidden=options.length===1;
+    $('#ret-target span').textContent=deserter?'¿Quién coloca el reemplazo?':'Atacante que debes desactivar';
+    $('#ret-person').innerHTML=options.map((o,j)=>`<option value="${j}" ${o.disabled?'disabled':''}>${esc(o.name)}</option>`).join('');
+    preview();
+  }
+  openDialog('Retirar caballero',body,button('close-dialog','Cancelar','secondary')+'<button type="submit" class="btn ret-confirm">Retirar</button>',()=>{
+    const who=selection();
+    const detail=reason==='deserter'?'Desertor'+(who.other?' → '+who.name:' sin reemplazo'):
+      'Sin espacio'+(who.other?' · Atacante inactivo · '+who.name:'');
+    commit(n=>run(n,who),title+' · Retirado ('+active+') · '+detail);
+    closeDialog();
+  });
+  $('#ret-person').onchange=preview;
+  document.querySelectorAll('#dialog [data-reason]').forEach(b=>b.onclick=()=>choose(b.dataset.reason));
+  choose('displaced');
+}
+
+// Traders & Barbarians. The setup, bank and public view use the same scenario.
+function tradeHint(c){
+  return ({
+    cargo:'Cada entrega suma 1 PV y el oro del carromato. La cuarta mejora da 1 PV. No hay Gran ruta.',
+    rivers:'Registra el oro inicial. El más rico en solitario gana 1 PV. Quienes tengan menos oro pierden 2 PV, incluso si todos empatan.',
+    fishing:'Pasa la bota a quien tenga iguales o más PV visibles. Los pescados se mantienen en secreto.',
+    caravan:'Suma 1 PV por edificio entre dos tramos de caravana. Al mejorarlo a ciudad, conserva ese punto.',
+    invasion:'Cada '+(c.citiesKnights?3:2)+' prisioneros dan 1 PV. Los edificios ocupados dejan de puntuar hasta liberarlos.'+(c.citiesKnights?' No se usa el barco bárbaro.':'')
+  })[c.tradeMap]||'';
+}
+function tradeSetup(c,n){
+  return `<div class="trade-setup">
+    <label class="ck-option"><input type="checkbox" name="traders" ${c.tradeMap?'checked':''}>Mercaderes y Bárbaros <small>${n>4?'5–6':'3–4'}</small></label>
+    ${c.tradeMap?`<div class="trade-select">
+      <label for="tradeMap">Escenario de Mercaderes y Bárbaros</label>
+      <select id="tradeMap" name="tradeMap">${Object.entries(E.tradeMaps).map(([k,t])=>`<option value="${k}" ${c.tradeMap===k?'selected':''}>${k==='cargo'?'Mercaderes y Bárbaros · Carromatos':t.name}</option>`).join('')}</select>
+      <p class="hint">${tradeHint(c)}</p>
+      ${c.citiesKnights&&c.seafarers?'<p class="hint"><b>Tres expansiones.</b> Indica la meta en Reglas de inicio.</p>':''}
+      ${c.tradeMap==='fishing'?`<label for="bootDelta">Meta de quien lleva la bota</label><select name="bootDelta" id="bootDelta"><option value="1">1 PV más</option>${c.citiesKnights?`<option value="-1" ${c.bootDelta===-1?'selected':''}>1 PV menos · combinación con C. y C.</option>`:''}</select>`:''}
+      ${c.citiesKnights||c.seafarers?button('ck-trade-only','Jugar solo con esta expansión','ghost wide'):''}
+      ${n>4?'<p class="hint">Turnos por parejas. Ajusta el primer asiento en las opciones de la partida.</p>':''}
+    </div>`:''}</div>`;
+}
+function tradeSummary(g,s){
+  const c=g.config;
+  switch(c.tradeMap){
+    case 'cargo':return s.deliveries+(s.deliveries===1?' entrega · ':' entregas · ')+s.wagon+'/4 mejoras · '+s.gold+' oro';
+    case 'rivers':return s.gold+' oro · '+s.bridges+(s.bridges===1?' puente':' puentes')+({1:' · Rico +1','-2':' · Pobre −2'}[E.wealth(g,s)]||'');
+    case 'fishing':return s.boot?'Bota vieja · Meta de '+(c.target+c.bootDelta)+' PV':'';
+    case 'caravan':return s.linked?'Caravana +'+s.linked+' PV':'';
+    case 'invasion':return s.prisoners+' prisioneros · '+s.lostTowns+' pobl. y '+s.lostCities+' ciud. ocupados';
+    default:return '';
+  }
+}
+function tradeButtons(g,p){
+  const s=g.stats[p.id],c=g.config,k=c.tradeMap;
+  const b=(key,label,detail,disabled=false,held=false)=>`<button type="button" data-action="ck-trade" data-id="${p.id}" data-key="${key}" aria-label="${esc(p.name)}, ${label}, ${detail}" ${disabled?'disabled':''} ${held?'class="held"':''}><span>${label}</span><b>${detail}</b></button>`;
+  const gold=()=>b('spend','−1 oro','Gastar',!s.gold)+b('earn','+1 oro','Cobrar');
+  let html='';
+  if(k==='cargo')html=b('deliver','Entrega','+1 PV · +'+(s.wagon+1)+' oro')+b('upgrade','Mejora',s.wagon===4?'Máx. +1 PV':s.wagon+'/4',s.wagon===4)+gold();
+  if(k==='rivers')html=b('bridge','+ Puente',s.bridges+'/3 · +3 oro',s.bridges===3)+gold();
+  if(k==='fishing'){
+    const owner=g.players.find(x=>g.stats[x.id].boot);
+    const invalid=owner && E.visibleTotal(g,p.id)<E.visibleTotal(g,owner.id);
+    html=b('boot',s.boot?'Quitar bota':owner?'Pasar la bota':'Dar la bota',invalid?'Faltan PV visibles':'Meta actual · '+E.goalFor(g,p.id)+' PV',invalid,s.boot);
+  }
+  if(k==='caravan')html=b('unlink','− Edificio','−1 PV',!s.linked)+b('link','+ Edificio',s.linked+' de '+(s.settlements+s.cities),s.linked>=s.settlements+s.cities);
+  if(k==='invasion')html=b('capture','+ Preso',s.prisoners+' / '+Math.floor(s.prisoners/(c.citiesKnights?3:2))+' PV')+
+    b('town','Ocupar','Poblado',s.lostTowns>=s.settlements)+b('freeTown','Liberar','Pobl. '+s.lostTowns,!s.lostTowns)+
+    b('city','Ocupar','Ciudad',s.lostCities>=s.cities-s.metropolises)+b('freeCity','Liberar','Ciud. '+s.lostCities,!s.lostCities);
+  return `<div class="trade-actions">${html}</div>`;
+}
+function tradeFields(c){
+  if(!c.tradeMap)return '';
+  let fields='';
+  const gold=()=>sheetField('gold','Oro','Saldo actual, incluidos cobros y gastos.');
+  switch(c.tradeMap){
+    case 'cargo': fields=sheetField('deliveries','Entregas','1 PV por mercancía entregada.',0,game().players.length>4?54:36)+sheetField('wagon','Mejoras del carromato','Empieza en 0. La cuarta mejora da 1 PV.',0,4)+gold();break;
+    case 'rivers':fields=gold()+sheetField('bridges','Puentes','En Banco, cada puente añade 3 de oro.',0,3);break;
+    case 'fishing':fields=sheetToggle('boot','Bota vieja','Al asignarla aquí se corrige el dueño. Meta con bota de '+(c.target+c.bootDelta)+' PV.');break;
+    case 'caravan':fields=sheetField('linked','Edificios en caravana','Cada poblado o ciudad cuenta una sola vez.',0,9);break;
+    case 'invasion':fields=sheetField('prisoners','Prisioneros','Total acumulado, incluidos los canjeados.')+sheetField('lostTowns','Poblados ocupados','Inclúyelos también arriba.',0,5)+sheetField('lostCities','Ciudades ocupadas','Inclúyelas arriba. Excluye las metrópolis.',0,4);break;
+  }
+  return `<section class="editor-section"><h3>${E.tradeMaps[c.tradeMap].name}</h3><p class="hint">${tradeHint(c)}</p>${fields}</section>`;
+}
+function tradeNotice(g,s,key){
+  return {deliver:'Entrega · +1 PV y '+(s.wagon+1)+' de oro',upgrade:'Mejora '+(s.wagon+1)+'/4'+(s.wagon===3?' · +1 PV':''),
+    earn:'+1 de oro',spend:'−1 de oro',bridge:'Puente · +3 de oro',boot:s.boot?'Bota retirada':'Recibe la bota',
+    link:'Caravana · +1 PV',unlink:'Caravana · −1 PV',capture:'Prisionero '+(s.prisoners+1)+' · '+Math.floor((s.prisoners+1)/(g.config.citiesKnights?3:2))+' PV',
+    town:'Poblado ocupado',freeTown:'Poblado liberado',city:'Ciudad ocupada',freeCity:'Ciudad liberada'}[key];
+}
+function tradeShort(g,s){
+  switch(g.config.tradeMap){
+    case 'cargo':return s.deliveries+(s.deliveries===1?' entrega · ':' entregas · ')+s.gold+' oro';
+    case 'rivers':return s.gold+' oro'+({1:' · Rico +1','-2':' · Pobre −2'}[E.wealth(g,s)]||'');
+    case 'invasion':return s.lostTowns+s.lostCities?'Ocupados · −'+(s.lostTowns+s.lostCities*2)+' PV':'Sin ocupación';
+    case 'caravan':return 'Caravana +'+s.linked;
+    case 'fishing':return s.boot?'Bota vieja':'';
+  }
 }
